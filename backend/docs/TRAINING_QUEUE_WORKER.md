@@ -38,7 +38,7 @@ Unidad versionada en repo:
 Instalación (root):
 
 ```bash
-sudo /var/www/edumind_miapp/backend/scripts/install_training_worker_service.sh 1
+sudo USUARIO_SERVICIO=<usuario> /var/www/edumind_miapp/backend/scripts/install_training_worker_service.sh 1
 ```
 
 Gestión:

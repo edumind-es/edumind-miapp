@@ -5,7 +5,9 @@ Requires=edumind-miapp.service
 
 [Service]
 Type=simple
-User=nuevoadmin
+# USUARIO_SERVICIO es un marcador: el script de instalación lo sustituye por
+# el usuario del sistema que ejecuta la app.
+User=USUARIO_SERVICIO
 Group=www-data
 WorkingDirectory=/var/www/edumind_miapp/backend
 EnvironmentFile=/var/www/edumind_miapp/backend/.env
