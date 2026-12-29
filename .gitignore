@@ -18,6 +18,8 @@ backend/.venv/
 frontend/node_modules/
 frontend/dist/
 frontend/.vite/
+# El backend no tiene dependencias de Node: lo que aparezca ahí es caché de Vitest
+backend/node_modules/
 *.tsbuildinfo
 
 # Logs
