@@ -8,6 +8,7 @@
 # (at your option) any later version.
 #
 
+import asyncio
 from uuid import uuid4
 
 import pytest
@@ -109,3 +110,59 @@ def test_salida_con_codigos_inventados_recibe_aviso_de_revision(client, api_v1_p
     assert resp.status_code == 200, resp.text
     assert "[Revisión curricular]" in resp.text
     assert "CE8.7" in resp.text
+
+
+def _recoger(provider: str, guiones: list[list], monkeypatch) -> tuple[list[str], Exception | None, int]:
+    """Consume _provider_stream con una respuesta guionizada por intento (un trozo Exception se lanza)."""
+    llamadas = 0
+
+    async def _stream_chat(*args, **kwargs):
+        nonlocal llamadas
+        guion = guiones[min(llamadas, len(guiones) - 1)]
+        llamadas += 1
+        for trozo in guion:
+            if isinstance(trozo, Exception):
+                raise trozo
+            yield trozo
+
+    async def _sin_espera(_segundos):
+        return None
+
+    monkeypatch.setattr(config.settings, "AI_TRANSIENT_RETRIES", 1)
+    monkeypatch.setattr(config.settings, "MANAGED_FALLBACK_TO_OLLAMA", "off")
+    monkeypatch.setattr(generators_module.AIService, "stream_chat", staticmethod(_stream_chat))
+    monkeypatch.setattr(generators_module.asyncio, "sleep", _sin_espera)
+
+    async def _consumir():
+        trozos: list[str] = []
+        try:
+            async for trozo in generators_module._provider_stream(provider, [], None, "session", None, {}):
+                trozos.append(trozo)
+        except Exception as exc:
+            return trozos, exc
+        return trozos, None
+
+    trozos, error = asyncio.run(_consumir())
+    return trozos, error, llamadas
+
+
+def test_error_inicial_se_reintenta_y_no_se_muestra(monkeypatch):
+    assert _recoger("edumind", [["Error: Core caído"], ["Texto ", "bueno"]], monkeypatch) == (["Texto ", "bueno"], None, 2)
+
+
+def test_error_inicial_repetido_se_muestra_una_vez(monkeypatch):
+    assert _recoger("edumind", [["Error: Core caído"]], monkeypatch) == (["Error: Core caído"], None, 2)
+
+
+def test_corte_tras_emitir_texto_no_se_reintenta(monkeypatch):
+    corte = RuntimeError("corte")
+    assert _recoger("edumind", [["PARTE 1 ", corte], ["repetido"]], monkeypatch) == (["PARTE 1 "], corte, 1)
+
+
+def test_error_en_mitad_del_texto_no_se_reintenta(monkeypatch):
+    trozos, error, llamadas = _recoger("edumind", [["PARTE 1 ", "Error: caído"], ["repetido"]], monkeypatch)
+    assert (trozos, error, llamadas) == (["PARTE 1 ", "Error: caído"], None, 1)
+
+
+def test_proveedor_con_clave_del_usuario_no_se_reintenta(monkeypatch):
+    assert _recoger("chatgpt", [["Error: cuota"]], monkeypatch)[2] == 1

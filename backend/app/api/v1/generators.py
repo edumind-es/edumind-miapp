@@ -470,7 +470,8 @@ async def _provider_stream(
     Cadena: EDUmind Core → Gemma 4 en el servidor EDUmind (si la política lo permite)
     → el cliente decide WebGPU. El primer trozo se inspecciona: un "Error:" inicial
     del motor gestionado dispara el reintento o el salto de proveedor sin que el
-    usuario vea el error intermedio.
+    usuario vea el error intermedio. Una vez emitido texto no se reintenta ni se
+    cambia de motor: repetiría contenido que el usuario ya tiene en pantalla.
     """
     candidatos = [provider]
     if provider == "edumind" and _fallback_to_ollama_allowed(current_user):
@@ -484,6 +485,7 @@ async def _provider_stream(
         reintentos = config.settings.AI_TRANSIENT_RETRIES if candidato in MANAGED_PROVIDERS | {"ollama"} else 0
         intento = 0
         while True:
+            emitido = False
             try:
                 stream = AIService.stream_chat(candidato, messages, api_key, generator_type=tool_name, json_mode=json_mode)
                 primero = None
@@ -496,8 +498,15 @@ async def _provider_stream(
                     break
                 if primero.lstrip().lower().startswith("error:"):
                     ultimo = ("error_chunk", primero)
-                    break
+                    await stream.aclose()
+                    logger.warning("Proveedor %s respondió con error (intento %s/%s)", candidato, intento + 1, reintentos + 1)
+                    if intento >= reintentos:
+                        break
+                    intento += 1
+                    await asyncio.sleep(1.5 * intento)
+                    continue
                 served_by["provider"] = candidato
+                emitido = True
                 if indice > 0:
                     yield "[Sistema]: EDUmind Core no está disponible; esta respuesta la genera Gemma 4 en el servidor EDUmind.\n"
                 yield primero
@@ -505,6 +514,8 @@ async def _provider_stream(
                     yield chunk
                 return
             except Exception as exc:  # fallo transitorio (timeout, conexión): se reintenta con espera
+                if emitido:
+                    raise
                 ultimo = ("exception", exc)
                 logger.warning("Proveedor %s falló (intento %s/%s): %s", candidato, intento + 1, reintentos + 1, exc)
                 if intento >= reintentos:
