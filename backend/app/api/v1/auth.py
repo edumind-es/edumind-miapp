@@ -34,7 +34,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 from pydantic import BaseModel
-from sqlmodel import Session, select
+from sqlmodel import Session, func, select
 
 from app.core.config import settings
 from app.core.token_denylist import token_denylist
@@ -486,6 +486,36 @@ async def build_sso_logout_url(request: Request | None = None) -> Optional[str]:
     return f"{end_session_endpoint}?{query}"
 
 
+def _find_linkable_account(
+    session: Session, *, email: Optional[str], email_verified: bool, username: str
+) -> Optional[User]:
+    """Cuenta previa que se puede ligar a una identidad nueva, o None si hay que crear una.
+
+    - Se vincula solo por email verificado por el IdP (sin distinguir mayúsculas) y solo si
+      la cuenta no está ligada a otro sujeto OIDC. Nunca por nombre de usuario: una identidad
+      nueva no debe apropiarse de una cuenta local (por ejemplo, la de administración).
+    - Si solo choca el nombre de usuario y ambos emails constan y son distintos, son dos
+      personas: se devuelve None y la cuenta nueva recibe un nombre con sufijo.
+    - Ante la duda (varias cuentas con el mismo email, o falta algún email) se rechaza.
+    """
+    rejected = HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Ya existe una cuenta con ese email o usuario. Un administrador debe vincularla.",
+    )
+
+    if email:
+        same_email = session.exec(select(User).where(func.lower(User.email) == email)).all()
+        if same_email:
+            if len(same_email) > 1 or not email_verified or same_email[0].oidc_subject:
+                raise rejected
+            return same_email[0]
+
+    same_username = session.exec(select(User).where(User.username == username)).first()
+    if same_username is not None and (not email or not (same_username.email or "").strip()):
+        raise rejected
+    return None
+
+
 def _upsert_sso_user(session: Session, claims: dict) -> User:
     subject = str(claims["sub"]).strip()
     email_value = claims.get(settings.AUTHENTIK_EMAIL_CLAIM)
@@ -496,30 +526,12 @@ def _upsert_sso_user(session: Session, claims: dict) -> User:
 
     user = session.exec(select(User).where(User.oidc_subject == subject)).first()
     if not user:
-        # Vinculación de una cuenta previa: solo por email verificado por el IdP
-        # y solo si esa cuenta aún no está ligada a otro sujeto OIDC. Nunca por
-        # nombre de usuario: evita que una identidad nueva se apropie de una
-        # cuenta local (por ejemplo, la de administración).
-        email_verified = claims.get("email_verified") is True
-        candidate = None
-        if email:
-            candidate = session.exec(select(User).where(User.email == email)).first()
-        if candidate is None:
-            normalized_username = _normalize_username(preferred_username)
-            candidate = session.exec(select(User).where(User.username == normalized_username)).first()
-        if candidate is not None:
-            linkable = (
-                email_verified
-                and email is not None
-                and candidate.email == email
-                and not candidate.oidc_subject
-            )
-            if not linkable:
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Ya existe una cuenta con ese email o usuario. Un administrador debe vincularla.",
-                )
-            user = candidate
+        user = _find_linkable_account(
+            session,
+            email=email,
+            email_verified=claims.get("email_verified") is True,
+            username=_normalize_username(preferred_username),
+        )
 
     if user and not user.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cuenta desactivada")
