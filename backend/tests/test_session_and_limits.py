@@ -8,12 +8,16 @@
 # (at your option) any later version.
 #
 
+import time
+from datetime import datetime, timedelta
 from uuid import uuid4
 
+import pytest
 from jose import jwt
 from sqlmodel import Session
 
 from app.api.v1 import auth as auth_module
+from app.core import token_denylist
 from app.core.config import settings
 from app.db import engine
 from app.models import User, UserRole
@@ -48,6 +52,74 @@ def test_logout_revoca_el_token(client, api_v1_prefix):
     assert client.post(f"{api_v1_prefix}/auth/logout", headers=headers).status_code == 200
 
     assert client.get(f"{api_v1_prefix}/auth/me", headers=headers).status_code == 401
+
+
+def test_token_sin_jti_se_rechaza(client, api_v1_prefix):
+    _, username = _usuario()
+    antiguo = jwt.encode(
+        {"sub": username, "exp": datetime.utcnow() + timedelta(days=1)}, settings.SECRET_KEY, algorithm=settings.ALGORITHM
+    )
+    resp = client.get(f"{api_v1_prefix}/auth/me", headers={"Authorization": f"Bearer {antiguo}"})
+    assert resp.status_code == 401
+
+
+class _RedisFalso:
+    """Redis mínimo que se puede apagar y encender."""
+
+    def __init__(self) -> None:
+        self.activo = True
+        self.datos: dict[str, int] = {}
+        self.conexiones = 0
+
+    def _comprobar(self) -> None:
+        if not self.activo:
+            raise ConnectionError("redis caído")
+
+    def ping(self):
+        self.conexiones += 1
+        self._comprobar()
+
+    def set(self, clave, _valor, ex):
+        self._comprobar()
+        self.datos[clave] = ex
+
+    def exists(self, clave):
+        self._comprobar()
+        return int(clave in self.datos)
+
+
+@pytest.fixture
+def redis_falso(monkeypatch):
+    falso = _RedisFalso()
+    monkeypatch.setattr(settings, "REDIS_URL", "redis://prueba")
+    monkeypatch.setattr("redis.Redis.from_url", lambda *args, **kwargs: falso)
+    return falso
+
+
+def test_denylist_reintenta_redis_y_le_envia_lo_pendiente(redis_falso, monkeypatch):
+    reloj = {"t": 1000.0}
+    monkeypatch.setattr(token_denylist.time, "monotonic", lambda: reloj["t"])
+    redis_falso.activo = False
+    proceso_a, proceso_b = token_denylist.TokenDenylist(), token_denylist.TokenDenylist()
+
+    proceso_a.revoke("abc", time.time() + 600)
+    assert proceso_a.is_revoked("abc") is True
+    assert proceso_a.is_revoked("otro") is False
+    assert redis_falso.conexiones == 1  # dentro de la espera no se insiste
+
+    redis_falso.activo = True
+    reloj["t"] += token_denylist.REDIS_RETRY_SECONDS + 1
+    assert proceso_a.is_revoked("otro") is False  # reconecta y vuelca lo pendiente
+    assert proceso_b.is_revoked("abc") is True
+
+
+def test_denylist_no_olvida_si_redis_cae_despues(redis_falso):
+    lista = token_denylist.TokenDenylist()
+    lista.revoke("abc", time.time() + 600)
+    assert redis_falso.datos
+    redis_falso.activo = False
+    assert lista.is_revoked("abc") is True
+    assert lista.is_revoked("otro") is False
 
 
 def test_next_path_rechaza_barra_invertida():

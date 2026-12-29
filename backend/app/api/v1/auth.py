@@ -320,6 +320,10 @@ def _resolve_user_from_token(
     except JWTError:
         raise credentials_exception
 
+    # Sin jti el cierre de sesión no podría anular el token: se pide entrar de nuevo.
+    if not payload.get("jti"):
+        raise credentials_exception
+
     if token_denylist.is_revoked(payload.get("jti")):
         raise credentials_exception
 
