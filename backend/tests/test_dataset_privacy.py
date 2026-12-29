@@ -10,6 +10,8 @@
 
 from uuid import uuid4
 
+import pytest
+
 from sqlmodel import Session
 
 from app.api.v1 import auth as auth_module
@@ -33,10 +35,10 @@ def _usuario(role: UserRole = UserRole.DOCENTE) -> tuple[int, dict]:
 
 
 def test_scrub_sustituye_datos_reconocibles():
-    texto = "Alumno con DNI 12345678Z, madre en ana.perez@gmail.com y móvil 612 34 56 78. NIE X1234567L."
+    texto = "Alumno con DNI 12345678Z, madre en ana.perez@example.com y móvil 612 34 56 78. NIE X1234567L."
     limpio, n = scrub_personal_data(texto)
     assert "12345678Z" not in limpio
-    assert "ana.perez@gmail.com" not in limpio
+    assert "ana.perez@example.com" not in limpio
     assert "612 34 56 78" not in limpio
     assert "X1234567L" not in limpio
     assert n == 4
@@ -46,6 +48,43 @@ def test_scrub_sustituye_datos_reconocibles():
 def test_scrub_respeta_texto_normal():
     texto = "Sesión de 55 minutos con 24 alumnos; criterio 3.2 de 6º de Primaria (curso 2026-2027)."
     assert scrub_personal_data(texto) == (texto, 0)
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "Sesiones: 8 10 12 14 16",
+        "Grupo de 6 2026-2027 primaria",
+        "Criterio 6 1 2 3 4 5 6 7 8",
+        "Distancias: 100 600 700 800 900 metros",
+        "Códigos 6.1.2 y 7.3.1; dorsales 7-12-23-45-67",
+        "Presupuesto de 6 250 000 euros en 2026",
+    ],
+)
+def test_scrub_no_confunde_listas_ni_cursos_con_telefonos(texto):
+    assert scrub_personal_data(texto) == (texto, 0)
+
+
+@pytest.mark.parametrize(
+    "telefono",
+    [
+        "612345678",
+        "612 345 678",
+        "612 34 56 78",
+        "612-345-678",
+        "612.34.56.78",
+        "+34 612 345 678",
+        "+34612345678",
+        "0034 612 34 56 78",
+        "(+34) 712 345 678",
+        "986 123 456",
+        "900 123 456",
+    ],
+)
+def test_scrub_sigue_filtrando_telefonos_reales(telefono):
+    limpio, n = scrub_personal_data(f"Llamar a la familia al {telefono}, por la tarde.")
+    assert n == 1
+    assert limpio == "Llamar a la familia al [teléfono], por la tarde."
 
 
 def test_feedback_sin_consentimiento_se_rechaza(client, api_v1_prefix):

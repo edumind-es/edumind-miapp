@@ -19,12 +19,26 @@ que el texto no identifica a nadie y los ítems pasan por verificación manual.
 import re
 from typing import Tuple
 
+# Teléfono español: 9 cifras que empiezan por 6, 7, 8 o 9, seguidas o en los grupos
+# habituales (3-3-3 o 3-2-2-2) con un mismo separador (espacio, punto o guion), y
+# prefijo +34 / 0034 opcional. No se admite un separador entre cada cifra: eso
+# convertía en «teléfono» listas de números («8 10 12 14 16»), cursos escolares
+# («6 2026-2027») y numeraciones. Tampoco se toca un grupo que forme parte de una
+# serie más larga de números (cifra pegada o separada por un solo signo, antes o después).
+_TELEFONO = re.compile(
+    r"(?<!\d)(?<!\d[ .,/-])"
+    r"(?:\(?(?:\+|00)34\)?[ .-]?)?"
+    r"[6789]\d{2}"
+    r"(?:\d{6}|(?P<s3>[ .-])\d{3}(?P=s3)\d{3}|(?P<s2>[ .-])\d{2}(?P=s2)\d{2}(?P=s2)\d{2})"
+    r"(?![ .,/-]?\d)"
+)
+
 _PATRONES = [
     ("[correo]", re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", re.IGNORECASE)),
     ("[iban]", re.compile(r"\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}(?:\s?[A-Z0-9]{1,4})?\b")),
     ("[nie]", re.compile(r"\b[XYZxyz][-\s]?\d{7}[-\s]?[A-Za-z]\b")),
     ("[dni]", re.compile(r"\b\d{8}[-\s]?[A-Za-z]\b")),
-    ("[teléfono]", re.compile(r"(?<!\d)(?:\+34[\s-]?)?[6789](?:[\s-]?\d){8}(?!\d)")),
+    ("[teléfono]", _TELEFONO),
 ]
 
 
