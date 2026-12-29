@@ -3,15 +3,37 @@
 ## Overview
 All external AI provider connections are implemented in `ai_service.py`. Each provider accepts user-provided API keys and streams responses back through the backend.
 
+## Privacidad y datos (política vigente desde 24-10-2026)
+
+### Motor local (WebLLM) y fuentes
+
+- Las fuentes tipográficas se sirven desde la propia app (`frontend/src/assets/fonts`), no desde Google Fonts.
+- El modelo local (Llama 3.2 1B) se descarga por defecto de Hugging Face y GitHub. Para servirlo desde EDUmind:
+  1. `./scripts/mirror_webllm_model.sh` (≈1 GB en `/var/www/edumind_models/webllm`, con `SHA256SUMS`).
+  2. Compilar el frontend con `VITE_WEBLLM_MODEL_URL` y `VITE_WEBLLM_MODEL_LIB_URL` apuntando a `/models/`.
+  3. Entonces la CSP puede dejar de permitir `connect-src https:` y limitarse a los dominios propios.
+
+- Los proveedores externos (OpenAI, Anthropic, Google, Mistral) reciben el prompt completo del usuario. Solo se usan con la **clave del propio usuario**: no existe fallback a claves del sistema, tampoco para administradores.
+- El catálogo (`api/v1/config.py`) declara para cada motor `processing` (device | edumind | third_party), `provider` y `region`; el selector muestra un aviso antes de la primera petición a cualquier motor que no sea el dispositivo.
+- **DeepSeek se retiró** del catálogo y del servicio: transferencia a China sin mecanismo válido para datos de alumnado.
+- El motor por defecto es WebGPU (modelo en el navegador).
+
+## Modelos por defecto (comprobados el 29-12-2026)
+
+| Motor | Modelo | Variable | Retirada | Fuente |
+|---|---|---|---|---|
+| ChatGPT | `gpt-6-luna` | `OPENAI_DEFAULT_MODEL` | Sin fecha anunciada; sustituto oficial de `gpt-4o` y `gpt-4.1`, que cierran el 14-01-2027 | <https://developers.openai.com/api/docs/deprecations> |
+| Claude | `claude-sonnet-5-6` | `CLAUDE_DEFAULT_MODEL` | No antes del 21-12-2027 | <https://platform.claude.com/docs/en/about-claude/model-deprecations> |
+| Gemini | `gemini-3.5-flash-lite` | `GEMINI_DEFAULT_MODEL` | Sin fecha anunciada; sustituto oficial de `gemini-2.5-flash` | <https://ai.google.dev/gemini-api/docs/deprecations> |
+
+- A estos tres no se les envía `temperature`: Claude la rechaza, Gemini la ignora y OpenAI pide omitirla en modelos que razonan.
+- El razonamiento cuenta dentro del límite de salida: se pide `AI_MAX_OUTPUT_TOKENS` + `AI_REASONING_MARGIN_TOKENS`.
+- El catálogo de motores muestra el modelo configurado, no un nombre escrito a mano.
+
 ## Implemented Providers
 
 ### 1. DeepSeek
-- **Status**: ✅ Implemented
-- **Protocol**: OpenAI-compatible API
-- **Endpoint**: `https://api.deepseek.com/v1`
-- **Model**: `deepseek-chat`
-- **Implementation**: Uses `AsyncOpenAI` client
-- **API Key Format**: Standard DeepSeek API key
+- **Status**: ❌ Retirado (24-10-2026). Ver "Privacidad y datos".
 
 ### 2. Mistral
 - **Status**: ✅ Implemented  
@@ -24,7 +46,7 @@ All external AI provider connections are implemented in `ai_service.py`. Each pr
 ### 3. Claude (Anthropic)
 - **Status**: ✅ Implemented
 - **Protocol**: Anthropic SDK
-- **Model**: `claude-3-5-sonnet-20241022`
+- **Model**: `claude-sonnet-5-6` (`CLAUDE_DEFAULT_MODEL`)
 - **Implementation**: Uses `AsyncAnthropic` client with streaming
 - **API Key Format**: Anthropic API key (sk-ant-...)
 - **Dependency**: `anthropic` package
@@ -32,11 +54,10 @@ All external AI provider connections are implemented in `ai_service.py`. Each pr
 ### 4. Gemini (Google)
 - **Status**: ✅ Implemented
 - **Protocol**: Google Generative AI SDK
-- **Model**: `gemini-pro`
-- **Implementation**: Uses `google.generativeai` library
+- **Model**: `gemini-3.5-flash-lite` (`GEMINI_DEFAULT_MODEL`)
+- **Implementation**: Uses the `google-genai` library (`client.aio`)
 - **API Key Format**: Google AI API key
-- **Dependency**: `google-generativeai` package
-- **Note**: Currently uses simplified message conversion (only last user message)
+- **Dependency**: `google-genai` package
 
 ### 5. EDUmind (Internal)
 - **Status**: ✅ Implemented

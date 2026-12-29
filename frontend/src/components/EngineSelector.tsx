@@ -20,6 +20,8 @@ import { useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { authFetch } from "@/lib/auth-client";
 import { detectDeviceCapability, type DeviceCapability } from "@/lib/device-capability";
+import { acknowledgeEngine, engineLeavesDevice, hasAcknowledgedEngine, rememberEngine } from "@/lib/engine-preference";
+import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 
 interface Engine {
     id: string;
@@ -32,6 +34,9 @@ interface Engine {
     enabled?: boolean;
     reason_disabled?: string | null;
     is_default?: boolean;
+    processing?: "device" | "edumind" | "third_party";
+    provider?: string | null;
+    region?: string | null;
 }
 
 const FALLBACK_ENGINES: Engine[] = [
@@ -39,12 +44,15 @@ const FALLBACK_ENGINES: Engine[] = [
         id: "webgpu",
         name: "Tu Dispositivo",
         color: "bg-ok",
-        desc: "Privado (WebGPU) - Gratis",
+        desc: "Llama 3.2 1B en tu navegador. Nada sale de tu equipo.",
         tier: "local",
         requires_api_key: false,
         enabled: true,
         reason_disabled: null,
         is_default: true,
+        processing: "device",
+        provider: "WebLLM en el navegador",
+        region: "Tu dispositivo",
     },
 ];
 
@@ -100,7 +108,25 @@ function getWebGpuDisableReason(capability: DeviceCapability): string | null {
     return null;
 }
 
+function needsNotice(engine: Engine): boolean {
+    return engineLeavesDevice(engine.id, engine.processing) && !hasAcknowledgedEngine(engine.id);
+}
+
 export function EngineSelector({ currentEngine, onSelect, apiKey, onApiKeyChange }: EngineSelectorProps) {
+    // Motor elegido por el usuario pendiente de aceptar el aviso de procesamiento
+    const [manualPendingEngine, setPendingEngine] = useState<Engine | null>(null);
+    // Motores propuestos automáticamente y rechazados: no se vuelve a preguntar en esta pantalla
+    const [declinedEngines, setDeclinedEngines] = useState<string[]>([]);
+
+    const chooseEngine = (engine: Engine) => {
+        if (needsNotice(engine)) {
+            setPendingEngine(engine);
+            return;
+        }
+        rememberEngine(engine.id);
+        onSelect(engine.id);
+    };
+
     const [isOpen, setIsOpen] = useState(false);
     const [engines, setEngines] = useState<Engine[]>([]);
     const [runtimePolicy, setRuntimePolicy] = useState<RuntimePolicy | null>(null);
@@ -215,14 +241,46 @@ export function EngineSelector({ currentEngine, onSelect, apiKey, onApiKeyChange
     const edumindHealth = providerHealth.edumind;
     const edumindRuntimeReliability = runtimePolicy?.provider_reliability?.edumind;
 
+    // Si el motor actual no se puede usar, se propone otro. El salto automático sigue la misma
+    // regla que la elección manual: a un motor que saca el texto del dispositivo solo se pasa
+    // tras aceptar el aviso. Lo mismo vale para un motor recordado cuyo aviso no consta.
+    const selectedEngine = normalizedEngines.find((e) => e.id === currentEngine);
+    const selectedIsUsable = selectedEngine !== undefined && selectedEngine.enabled !== false;
+    // Hasta que llega el catálogo no se decide nada: si no, se perdería el motor recordado.
+    const catalogLoaded = engines.length > 0;
+    const automaticEngine = !catalogLoaded
+        ? undefined
+        : selectedIsUsable
+        ? selectedEngine
+        : selectableEngines.find((e) => e.is_default) || selectableEngines[0];
+    const automaticNeedsNotice = automaticEngine !== undefined && needsNotice(automaticEngine);
+    const automaticPendingEngine =
+        automaticEngine && automaticNeedsNotice && !declinedEngines.includes(automaticEngine.id)
+            ? automaticEngine
+            : null;
+    const pendingEngine = manualPendingEngine ?? automaticPendingEngine;
+    const automaticSwitchId =
+        !selectedIsUsable && automaticEngine && !automaticNeedsNotice ? automaticEngine.id : null;
+
     useEffect(() => {
-        if (normalizedEngines.length === 0) return;
-        const selected = normalizedEngines.find((e) => e.id === currentEngine);
-        if (!selected || selected.enabled === false) {
-            const fallback = selectableEngines.find((e) => e.is_default) || selectableEngines[0];
-            if (fallback) onSelect(fallback.id);
+        if (automaticSwitchId) onSelect(automaticSwitchId);
+    }, [automaticSwitchId, onSelect]);
+
+    const confirmPendingEngine = () => {
+        if (!pendingEngine) return;
+        acknowledgeEngine(pendingEngine.id);
+        rememberEngine(pendingEngine.id);
+        onSelect(pendingEngine.id);
+        setPendingEngine(null);
+    };
+
+    const cancelPendingEngine = () => {
+        if (pendingEngine) {
+            const rejectedId = pendingEngine.id;
+            setDeclinedEngines((current) => (current.includes(rejectedId) ? current : [...current, rejectedId]));
         }
-    }, [currentEngine, normalizedEngines, onSelect, selectableEngines]);
+        setPendingEngine(null);
+    };
 
     return (
         <div className="relative z-50">
@@ -249,7 +307,7 @@ export function EngineSelector({ currentEngine, onSelect, apiKey, onApiKeyChange
                     Recomendado ahora: {recommendedEngine.name}
                     <button
                         type="button"
-                        onClick={() => onSelect(recommendedEngine.id)}
+                        onClick={() => chooseEngine(recommendedEngine)}
                         className="lam-btn lam-btn-sm lam-btn-ghost !px-2 !py-1 !text-[10px] !border-vigencia !text-vigencia hover:!bg-vigencia hover:!text-paper"
                     >
                         Aplicar
@@ -308,7 +366,7 @@ export function EngineSelector({ currentEngine, onSelect, apiKey, onApiKeyChange
                                 disabled={engine.enabled === false}
                                 onClick={() => {
                                     if (engine.enabled === false) return;
-                                    onSelect(engine.id);
+                                    chooseEngine(engine);
                                 }}
                                 className={cn(
                                     "w-full flex items-center gap-3 px-3 py-2 transition-colors text-left border border-transparent",
@@ -369,6 +427,42 @@ export function EngineSelector({ currentEngine, onSelect, apiKey, onApiKeyChange
                     </div>
                 </div>
             )}
+            <ConfirmationDialog
+                open={pendingEngine !== null}
+                title="Este motor procesa tus textos fuera de tu dispositivo"
+                confirmLabel="Entendido, usar este motor"
+                cancelLabel={manualPendingEngine || selectedIsUsable ? "Cancelar" : "No enviar"}
+                onConfirm={confirmPendingEngine}
+                onCancel={cancelPendingEngine}
+                description={
+                    pendingEngine ? (
+                        <div className="space-y-2 text-left">
+                            {!manualPendingEngine && !selectedIsUsable ? (
+                                <p>
+                                    El motor <strong>{selectedEngine?.name ?? currentEngine}</strong> no está disponible
+                                    {selectedEngine?.reason_disabled ? ` (${selectedEngine.reason_disabled})` : ""}. Puedes
+                                    usar este otro, que procesa el texto fuera de tu dispositivo.
+                                </p>
+                            ) : null}
+                            <p>
+                                <strong>{pendingEngine.name}</strong>: {pendingEngine.desc}
+                            </p>
+                            <p>
+                                Procesado por <strong>{pendingEngine.provider ?? "un proveedor externo"}</strong>
+                                {pendingEngine.region ? <> en <strong>{pendingEngine.region}</strong></> : null}.
+                                {pendingEngine.processing === "third_party"
+                                    ? " Lo que escribas sale del servidor de EDUmind hacia ese proveedor y queda sujeto a sus condiciones."
+                                    : " Lo que escribas se procesa en infraestructura de EDUmind y no se envía a terceros."}
+                            </p>
+                            <p>
+                                No incluyas nombres, apellidos, iniciales reconocibles, diagnósticos individuales ni
+                                ningún dato que permita identificar a un alumno o a una familia. Describe el grupo,
+                                no a la persona.
+                            </p>
+                        </div>
+                    ) : null
+                }
+            />
         </div>
     );
 }

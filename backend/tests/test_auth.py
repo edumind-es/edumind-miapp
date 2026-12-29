@@ -8,8 +8,10 @@
 # (at your option) any later version.
 #
 
+import pytest
 from uuid import uuid4
 
+from fastapi import HTTPException
 from sqlmodel import Session, select
 
 from app.api.v1 import auth as auth_module
@@ -277,3 +279,119 @@ def test_default_destination_hides_admin_path_outside_vpn(client, api_v1_prefix)
             if user:
                 session.delete(user)
                 session.commit()
+
+
+def _crear_usuario(username: str, email: str, role: UserRole, **extra) -> None:
+    with Session(engine) as session:
+        session.add(
+            User(
+                username=username,
+                email=email,
+                role=role,
+                hashed_password=auth_module.get_password_hash("Contraseña-larga-123"),
+                is_active=extra.pop("is_active", True),
+                **extra,
+            )
+        )
+        session.commit()
+
+
+def test_sso_no_se_apropia_de_cuenta_local_sin_email_verificado(monkeypatch):
+    tag = uuid4().hex[:8]
+    _crear_usuario(f"admin-local-{tag}", f"admin-{tag}@example.com", UserRole.ADMIN)
+    claims = {"sub": f"sujeto-nuevo-{tag}", "email": f"admin-{tag}@example.com", "preferred_username": f"admin-local-{tag}", "groups": []}
+    with Session(engine) as session:
+        with pytest.raises(HTTPException) as exc:
+            auth_module._upsert_sso_user(session, claims)
+        assert exc.value.status_code == 403
+        user = session.exec(select(User).where(User.username == f"admin-local-{tag}")).one()
+        assert user.oidc_subject is None
+        assert user.role == UserRole.ADMIN
+
+
+def test_sso_vincula_por_email_verificado_y_no_conserva_admin_sin_claim(monkeypatch):
+    tag = uuid4().hex[:8]
+    _crear_usuario(f"profe-{tag}", f"profe-{tag}@example.com", UserRole.ADMIN)
+    claims = {"sub": f"sujeto-profe-{tag}", "email": f"profe-{tag}@example.com", "email_verified": True, "groups": ["otros"]}
+    with Session(engine) as session:
+        user = auth_module._upsert_sso_user(session, claims)
+        assert user.oidc_subject == f"sujeto-profe-{tag}"
+        assert user.role == UserRole(settings.AUTHENTIK_DEFAULT_ROLE)
+
+
+def test_sso_no_reactiva_cuentas_desactivadas(monkeypatch):
+    tag = uuid4().hex[:8]
+    _crear_usuario(f"baja-{tag}", f"baja-{tag}@example.com", UserRole.DOCENTE, is_active=False, oidc_subject=f"sujeto-baja-{tag}")
+    with Session(engine) as session:
+        with pytest.raises(HTTPException) as exc:
+            auth_module._upsert_sso_user(session, {"sub": f"sujeto-baja-{tag}", "email": f"baja-{tag}@example.com"})
+        assert exc.value.status_code == 403
+
+
+def _entrar_por_sso(claims: dict) -> tuple[int, str, str | None]:
+    with Session(engine) as session:
+        user = auth_module._upsert_sso_user(session, claims)
+        return user.id, user.username, user.oidc_subject
+
+
+def test_sso_mismo_usuario_con_otro_email_crea_cuenta_con_sufijo():
+    tag = uuid4().hex[:8]
+    _crear_usuario(f"maria-{tag}", f"maria-{tag}@example.com", UserRole.ADMIN)
+    claims = {"sub": f"otra-{tag}", "email": f"otra-{tag}@example.com", "preferred_username": f"maria-{tag}"}
+
+    nueva_id, nombre, _ = _entrar_por_sso(claims)
+    assert nombre == f"maria-{tag}-2"
+    # En la siguiente entrada es la misma cuenta y conserva el nombre
+    assert _entrar_por_sso(claims)[:2] == (nueva_id, nombre)
+    with Session(engine) as session:
+        previa = session.exec(select(User).where(User.username == f"maria-{tag}")).one()
+        assert previa.oidc_subject is None and previa.role == UserRole.ADMIN
+        assert session.get(User, nueva_id).role == UserRole(settings.AUTHENTIK_DEFAULT_ROLE)
+
+
+@pytest.mark.parametrize("email_previo, email_claim", [(None, "x-{t}@example.com"), ("", "x-{t}@example.com"), ("y-{t}@example.com", None)])
+def test_sso_mismo_usuario_sin_poder_comparar_emails_se_rechaza(email_previo, email_claim):
+    tag = uuid4().hex[:8]
+    _crear_usuario(f"duda-{tag}", email_previo.format(t=tag) if email_previo else email_previo, UserRole.DOCENTE)
+    claims = {"sub": f"duda-{tag}", "preferred_username": f"duda-{tag}", "email_verified": True}
+    if email_claim:
+        claims["email"] = email_claim.format(t=tag)
+    with pytest.raises(HTTPException) as exc:
+        _entrar_por_sso(claims)
+    assert exc.value.status_code == 403
+
+
+def test_sso_vincula_email_verificado_sin_distinguir_mayusculas():
+    tag = uuid4().hex[:8]
+    _crear_usuario(f"may-{tag}", f"May-{tag}@Example.com", UserRole.DOCENTE)
+    claims = {"sub": f"may-{tag}", "email": f"may-{tag}@example.COM", "preferred_username": f"may-{tag}", "email_verified": True}
+    assert _entrar_por_sso(claims)[1:] == (f"may-{tag}", f"may-{tag}")
+
+
+@pytest.mark.parametrize("verificado", [False, None, "true"])
+def test_sso_email_sin_verificar_no_vincula_aunque_cambien_las_mayusculas(verificado):
+    tag = uuid4().hex[:8]
+    _crear_usuario(f"nov-{tag}", f"NoV-{tag}@example.com", UserRole.DOCENTE)
+    claims = {"sub": f"nov-{tag}", "email": f"nov-{tag}@example.com", "preferred_username": f"libre-{tag}", "email_verified": verificado}
+    with pytest.raises(HTTPException) as exc:
+        _entrar_por_sso(claims)
+    assert exc.value.status_code == 403
+
+
+def test_sso_emails_duplicados_por_mayusculas_se_rechazan():
+    tag = uuid4().hex[:8]
+    _crear_usuario(f"dup1-{tag}", f"Dup-{tag}@example.com", UserRole.DOCENTE)
+    _crear_usuario(f"dup2-{tag}", f"dup-{tag}@example.com", UserRole.DOCENTE)
+    claims = {"sub": f"dup-{tag}", "email": f"dup-{tag}@example.com", "preferred_username": f"dup2-{tag}", "email_verified": True}
+    with pytest.raises(HTTPException) as exc:
+        _entrar_por_sso(claims)
+    assert exc.value.status_code == 403
+
+
+def test_sso_email_de_cuenta_ya_vinculada_se_rechaza():
+    tag = uuid4().hex[:8]
+    _crear_usuario(f"lig-{tag}", f"lig-{tag}@example.com", UserRole.DOCENTE, oidc_subject=f"original-{tag}")
+    claims = {"sub": f"intruso-{tag}", "email": f"LIG-{tag}@example.com", "preferred_username": f"lig-{tag}", "email_verified": True}
+    with pytest.raises(HTTPException) as exc:
+        _entrar_por_sso(claims)
+    assert exc.value.status_code == 403
