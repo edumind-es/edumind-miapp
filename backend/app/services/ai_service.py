@@ -130,7 +130,10 @@ class AIService:
             include_knowledge=True,
             generator_type=generator_type,
         )
+        # Los modelos actuales de OpenAI, Anthropic y Google razonan: rechazan o ignoran
+        # `temperature`, así que ahí no se envía, y el límite de salida incluye el razonamiento.
         temperature = get_temperature(provider)
+        reasoning_output_limit = settings.AI_MAX_OUTPUT_TOKENS + settings.AI_REASONING_MARGIN_TOKENS
         
         if provider == "mistral":
             # Mistral supports OpenAI format
@@ -155,8 +158,7 @@ class AIService:
                 model=model,
                 messages=enriched_messages,
                 stream=True,
-                max_tokens=settings.AI_MAX_OUTPUT_TOKENS,
-                temperature=temperature,
+                max_completion_tokens=reasoning_output_limit,
                 **({"response_format": {"type": "json_object"}} if json_mode else {}),
             ):
                 content = chunk.choices[0].delta.content
@@ -179,11 +181,10 @@ class AIService:
                     user_messages.append(msg)
             
             async with client.messages.stream(
-                max_tokens=settings.AI_MAX_OUTPUT_TOKENS,
+                max_tokens=reasoning_output_limit,
                 system=system_content if system_content else None,
                 messages=user_messages,
                 model=model,
-                temperature=temperature,
             ) as stream:
                 async for text in stream.text_stream:
                     yield text
@@ -207,8 +208,7 @@ class AIService:
             user_content = "\n".join(msg["content"] for msg in enriched_messages if msg["role"] != "system")
             config = types.GenerateContentConfig(
                 system_instruction="\n".join(system_parts) or None,
-                temperature=temperature,
-                max_output_tokens=settings.AI_MAX_OUTPUT_TOKENS,
+                max_output_tokens=reasoning_output_limit,
                 response_mime_type="application/json" if json_mode else None,
             )
             # Cliente asíncrono: la versión síncrona bloqueaba el event loop durante todo el stream.

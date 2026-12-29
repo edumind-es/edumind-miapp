@@ -79,20 +79,17 @@ def get_prompt_profile(provider: str) -> str:
 # backend elimina Markdown de cada trozo, así que pedir Markdown solo generaba ruido.
 PLAIN_TEXT_FORMAT = "Texto plano: títulos en MAYÚSCULAS, listas con guiones, sin Markdown (**, ##, __)."
 
-# Provider-specific adaptations
+# Provider-specific adaptations. chatgpt, claude y gemini no llevan temperature: sus modelos no la admiten.
 PROVIDER_CONFIGS = {
     "chatgpt": {
-        "temperature": 0.7,
         "format_instruction": PLAIN_TEXT_FORMAT,
         "style_note": "Sé claro, detallado y pedagógico."
     },
     "claude": {
-        "temperature": 0.8,
         "format_instruction": PLAIN_TEXT_FORMAT,
         "style_note": "Desarrolla con profundidad y empatía pedagógica."
     },
     "gemini": {
-        "temperature": 0.7,
         "format_instruction": PLAIN_TEXT_FORMAT,
         "style_note": "Sé claro, visual y organizado."
     },

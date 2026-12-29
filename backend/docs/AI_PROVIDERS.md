@@ -18,6 +18,18 @@ All external AI provider connections are implemented in `ai_service.py`. Each pr
 - **DeepSeek se retiró** del catálogo y del servicio: transferencia a China sin mecanismo válido para datos de alumnado.
 - El motor por defecto es WebGPU (modelo en el navegador).
 
+## Modelos por defecto (comprobados el 29-12-2026)
+
+| Motor | Modelo | Variable | Retirada | Fuente |
+|---|---|---|---|---|
+| ChatGPT | `gpt-6-luna` | `OPENAI_DEFAULT_MODEL` | Sin fecha anunciada; sustituto oficial de `gpt-4o` y `gpt-4.1`, que cierran el 14-01-2027 | <https://developers.openai.com/api/docs/deprecations> |
+| Claude | `claude-sonnet-5-6` | `CLAUDE_DEFAULT_MODEL` | No antes del 21-12-2027 | <https://platform.claude.com/docs/en/about-claude/model-deprecations> |
+| Gemini | `gemini-3.5-flash-lite` | `GEMINI_DEFAULT_MODEL` | Sin fecha anunciada; sustituto oficial de `gemini-2.5-flash` | <https://ai.google.dev/gemini-api/docs/deprecations> |
+
+- A estos tres no se les envía `temperature`: Claude la rechaza, Gemini la ignora y OpenAI pide omitirla en modelos que razonan.
+- El razonamiento cuenta dentro del límite de salida: se pide `AI_MAX_OUTPUT_TOKENS` + `AI_REASONING_MARGIN_TOKENS`.
+- El catálogo de motores muestra el modelo configurado, no un nombre escrito a mano.
+
 ## Implemented Providers
 
 ### 1. DeepSeek
@@ -34,7 +46,7 @@ All external AI provider connections are implemented in `ai_service.py`. Each pr
 ### 3. Claude (Anthropic)
 - **Status**: ✅ Implemented
 - **Protocol**: Anthropic SDK
-- **Model**: `claude-3-5-sonnet-20241022`
+- **Model**: `claude-sonnet-5-6` (`CLAUDE_DEFAULT_MODEL`)
 - **Implementation**: Uses `AsyncAnthropic` client with streaming
 - **API Key Format**: Anthropic API key (sk-ant-...)
 - **Dependency**: `anthropic` package
@@ -42,11 +54,10 @@ All external AI provider connections are implemented in `ai_service.py`. Each pr
 ### 4. Gemini (Google)
 - **Status**: ✅ Implemented
 - **Protocol**: Google Generative AI SDK
-- **Model**: `gemini-pro`
-- **Implementation**: Uses `google.generativeai` library
+- **Model**: `gemini-3.5-flash-lite` (`GEMINI_DEFAULT_MODEL`)
+- **Implementation**: Uses the `google-genai` library (`client.aio`)
 - **API Key Format**: Google AI API key
-- **Dependency**: `google-generativeai` package
-- **Note**: Currently uses simplified message conversion (only last user message)
+- **Dependency**: `google-genai` package
 
 ### 5. EDUmind (Internal)
 - **Status**: ✅ Implemented

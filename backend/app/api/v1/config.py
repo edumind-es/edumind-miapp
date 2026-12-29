@@ -22,6 +22,7 @@ from pydantic import BaseModel
 from sqlmodel import Session
 from app.api.v1.auth import get_current_user_optional, require_admin_or_vpn
 from app.models import User, UserRole
+from app.core.config import settings
 from app.core.security import is_vpn_or_local_request
 from app.core.queue_manager import queue_manager
 from app.db import engine
@@ -101,7 +102,7 @@ PUBLIC_ENGINES = [
         "id": "chatgpt",
         "name": "ChatGPT (clave propia)",
         "color": "bg-emerald-600",
-        "desc": "GPT-4o. Tus textos se envían a OpenAI (EE. UU.) con tu clave.",
+        "desc": f"Modelo {settings.OPENAI_DEFAULT_MODEL}. Tus textos se envían a OpenAI (EE. UU.) con tu clave.",
         "tier": "byok",
         "requires_api_key": True,
         "processing": "third_party",
@@ -112,7 +113,7 @@ PUBLIC_ENGINES = [
         "id": "claude",
         "name": "Claude (clave propia)",
         "color": "bg-purple-600",
-        "desc": "Tus textos se envían a Anthropic (EE. UU.) con tu clave.",
+        "desc": f"Modelo {settings.CLAUDE_DEFAULT_MODEL}. Tus textos se envían a Anthropic (EE. UU.) con tu clave.",
         "tier": "byok",
         "requires_api_key": True,
         "processing": "third_party",
@@ -123,7 +124,7 @@ PUBLIC_ENGINES = [
         "id": "gemini",
         "name": "Gemini (clave propia)",
         "color": "bg-red-500",
-        "desc": "Tus textos se envían a Google (EE. UU.) con tu clave.",
+        "desc": f"Modelo {settings.GEMINI_DEFAULT_MODEL}. Tus textos se envían a Google (EE. UU.) con tu clave.",
         "tier": "byok",
         "requires_api_key": True,
         "processing": "third_party",

@@ -107,11 +107,14 @@ class Settings(BaseSettings):
     EDUMIND_CORE_READ_TIMEOUT_SECONDS: float = 120.0
 
     # Modelos por defecto de los proveedores con clave del usuario (se pueden fijar por .env)
-    OPENAI_DEFAULT_MODEL: str = "gpt-4.1"
-    CLAUDE_DEFAULT_MODEL: str = "claude-sonnet-4-5"
-    GEMINI_DEFAULT_MODEL: str = "gemini-2.5-flash"
+    # Comprobados el 29-12-2026 en la documentación de cada proveedor (ver docs/AI_PROVIDERS.md).
+    OPENAI_DEFAULT_MODEL: str = "gpt-6-luna"
+    CLAUDE_DEFAULT_MODEL: str = "claude-sonnet-5-6"
+    GEMINI_DEFAULT_MODEL: str = "gemini-3.5-flash-lite"
     MISTRAL_DEFAULT_MODEL: str = "mistral-small-latest"
     AI_MAX_OUTPUT_TOKENS: int = 4096
+    # Margen añadido en modelos que razonan: sus tokens de razonamiento cuentan dentro del límite de salida.
+    AI_REASONING_MARGIN_TOKENS: int = 8192
     OLLAMA_NUM_CTX: int = 8192
     # Si EDUmind Core falla, servir con Gemma 4 del servidor: off | registered | all
     MANAGED_FALLBACK_TO_OLLAMA: str = "registered"
