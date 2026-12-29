@@ -20,7 +20,7 @@ import { useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { authFetch } from "@/lib/auth-client";
 import { detectDeviceCapability, type DeviceCapability } from "@/lib/device-capability";
-import { acknowledgeEngine, hasAcknowledgedEngine, rememberEngine } from "@/lib/engine-preference";
+import { acknowledgeEngine, engineLeavesDevice, hasAcknowledgedEngine, rememberEngine } from "@/lib/engine-preference";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 
 interface Engine {
@@ -108,26 +108,23 @@ function getWebGpuDisableReason(capability: DeviceCapability): string | null {
     return null;
 }
 
+function needsNotice(engine: Engine): boolean {
+    return engineLeavesDevice(engine.id, engine.processing) && !hasAcknowledgedEngine(engine.id);
+}
+
 export function EngineSelector({ currentEngine, onSelect, apiKey, onApiKeyChange }: EngineSelectorProps) {
     // Motor elegido por el usuario pendiente de aceptar el aviso de procesamiento
-    const [pendingEngine, setPendingEngine] = useState<Engine | null>(null);
+    const [manualPendingEngine, setPendingEngine] = useState<Engine | null>(null);
+    // Motores propuestos automáticamente y rechazados: no se vuelve a preguntar en esta pantalla
+    const [declinedEngines, setDeclinedEngines] = useState<string[]>([]);
 
     const chooseEngine = (engine: Engine) => {
-        const leavesDevice = engine.processing !== undefined && engine.processing !== "device";
-        if (leavesDevice && !hasAcknowledgedEngine(engine.id)) {
+        if (needsNotice(engine)) {
             setPendingEngine(engine);
             return;
         }
         rememberEngine(engine.id);
         onSelect(engine.id);
-    };
-
-    const confirmPendingEngine = () => {
-        if (!pendingEngine) return;
-        acknowledgeEngine(pendingEngine.id);
-        rememberEngine(pendingEngine.id);
-        onSelect(pendingEngine.id);
-        setPendingEngine(null);
     };
 
     const [isOpen, setIsOpen] = useState(false);
@@ -244,14 +241,46 @@ export function EngineSelector({ currentEngine, onSelect, apiKey, onApiKeyChange
     const edumindHealth = providerHealth.edumind;
     const edumindRuntimeReliability = runtimePolicy?.provider_reliability?.edumind;
 
+    // Si el motor actual no se puede usar, se propone otro. El salto automático sigue la misma
+    // regla que la elección manual: a un motor que saca el texto del dispositivo solo se pasa
+    // tras aceptar el aviso. Lo mismo vale para un motor recordado cuyo aviso no consta.
+    const selectedEngine = normalizedEngines.find((e) => e.id === currentEngine);
+    const selectedIsUsable = selectedEngine !== undefined && selectedEngine.enabled !== false;
+    // Hasta que llega el catálogo no se decide nada: si no, se perdería el motor recordado.
+    const catalogLoaded = engines.length > 0;
+    const automaticEngine = !catalogLoaded
+        ? undefined
+        : selectedIsUsable
+        ? selectedEngine
+        : selectableEngines.find((e) => e.is_default) || selectableEngines[0];
+    const automaticNeedsNotice = automaticEngine !== undefined && needsNotice(automaticEngine);
+    const automaticPendingEngine =
+        automaticEngine && automaticNeedsNotice && !declinedEngines.includes(automaticEngine.id)
+            ? automaticEngine
+            : null;
+    const pendingEngine = manualPendingEngine ?? automaticPendingEngine;
+    const automaticSwitchId =
+        !selectedIsUsable && automaticEngine && !automaticNeedsNotice ? automaticEngine.id : null;
+
     useEffect(() => {
-        if (normalizedEngines.length === 0) return;
-        const selected = normalizedEngines.find((e) => e.id === currentEngine);
-        if (!selected || selected.enabled === false) {
-            const fallback = selectableEngines.find((e) => e.is_default) || selectableEngines[0];
-            if (fallback) onSelect(fallback.id);
+        if (automaticSwitchId) onSelect(automaticSwitchId);
+    }, [automaticSwitchId, onSelect]);
+
+    const confirmPendingEngine = () => {
+        if (!pendingEngine) return;
+        acknowledgeEngine(pendingEngine.id);
+        rememberEngine(pendingEngine.id);
+        onSelect(pendingEngine.id);
+        setPendingEngine(null);
+    };
+
+    const cancelPendingEngine = () => {
+        if (pendingEngine) {
+            const rejectedId = pendingEngine.id;
+            setDeclinedEngines((current) => (current.includes(rejectedId) ? current : [...current, rejectedId]));
         }
-    }, [currentEngine, normalizedEngines, onSelect, selectableEngines]);
+        setPendingEngine(null);
+    };
 
     return (
         <div className="relative z-50">
@@ -402,12 +431,19 @@ export function EngineSelector({ currentEngine, onSelect, apiKey, onApiKeyChange
                 open={pendingEngine !== null}
                 title="Este motor procesa tus textos fuera de tu dispositivo"
                 confirmLabel="Entendido, usar este motor"
-                cancelLabel="Seguir en local"
+                cancelLabel={manualPendingEngine || selectedIsUsable ? "Cancelar" : "No enviar"}
                 onConfirm={confirmPendingEngine}
-                onCancel={() => setPendingEngine(null)}
+                onCancel={cancelPendingEngine}
                 description={
                     pendingEngine ? (
                         <div className="space-y-2 text-left">
+                            {!manualPendingEngine && !selectedIsUsable ? (
+                                <p>
+                                    El motor <strong>{selectedEngine?.name ?? currentEngine}</strong> no está disponible
+                                    {selectedEngine?.reason_disabled ? ` (${selectedEngine.reason_disabled})` : ""}. Puedes
+                                    usar este otro, que procesa el texto fuera de tu dispositivo.
+                                </p>
+                            ) : null}
                             <p>
                                 <strong>{pendingEngine.name}</strong>: {pendingEngine.desc}
                             </p>

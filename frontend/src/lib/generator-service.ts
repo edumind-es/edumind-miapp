@@ -19,6 +19,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { buildAuthHeaders } from "./auth-client";
 import { detectDeviceCapability } from "./device-capability";
+import { assertEngineAcknowledged } from "./engine-preference";
 import { buildSafeLocalPrompt } from "./local-prompt-builder";
 import { LocalPromptValidationError, prepareLocalPromptContract } from "./local-prompt-contracts";
 
@@ -127,6 +128,8 @@ async function streamOrLocal(
         await runLocalWebGpu(endpoint, normalizedPayload, onChunk, options);
         return;
     }
+
+    assertEngineAcknowledged(normalizedProvider);
 
     const response = await fetch(`/api/v1/generators${endpoint}`, {
         method: "POST",

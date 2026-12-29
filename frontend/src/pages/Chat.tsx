@@ -24,7 +24,7 @@ import { FeedbackButtons } from "../components/FeedbackButtons";
 import { FeedbackModal } from "../components/FeedbackModal";
 import { authFetch } from "@/lib/auth-client";
 import { detectDeviceCapability } from "@/lib/device-capability";
-import { getInitialEngine } from "@/lib/engine-preference";
+import { assertEngineAcknowledged, getInitialEngine } from "@/lib/engine-preference";
 
 // Queue Interface
 interface QueueStatus {
@@ -186,6 +186,7 @@ export default function Chat() {
                 }
             } else {
                 // Server-side generation (existing code)
+                assertEngineAcknowledged(engine);
                 const response = await authFetch("/chat/completions", {
                     method: "POST",
                     headers: {
