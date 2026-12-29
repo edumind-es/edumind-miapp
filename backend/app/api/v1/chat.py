@@ -21,6 +21,7 @@ from fastapi.responses import StreamingResponse
 from app.schemas import ChatRequest
 from app.services.ai_service import AIService
 from app.services.chat_memory import trim_chat_history
+from app.services.dataset_privacy import scrub_personal_data
 from app.services.admission_control_service import admission_control
 from app.core.config import settings
 from app.core.queue_manager import queue_manager
@@ -108,6 +109,13 @@ async def chat_completions(
         max_messages=settings.CHAT_MAX_MESSAGES,
         max_chars=settings.CHAT_MAX_CONTEXT_CHARS,
     )
+
+    # Minimización, igual que en los generadores: correos, teléfonos y documentos de
+    # identidad no viajan a ningún motor. Solo se toca el contenido, no el rol.
+    historial = [
+        {**mensaje, "content": scrub_personal_data(str(mensaje.get("content") or ""))[0]}
+        for mensaje in historial
+    ]
 
     return StreamingResponse(
         AIService.stream_chat(

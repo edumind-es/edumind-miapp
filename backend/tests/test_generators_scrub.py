@@ -33,3 +33,38 @@ def test_los_generadores_no_envian_correos_ni_dni_al_motor(client, api_v1_prefix
     assert "madre@example.com" not in recibido["prompt"]
     assert "612345678" not in recibido["prompt"]
     assert "[dni]" in recibido["prompt"]
+
+
+def test_el_chat_no_envia_correos_ni_telefonos_al_motor(client, api_v1_prefix, monkeypatch):
+    from app.api.v1 import chat as chat_module
+
+    recibido: dict = {}
+
+    async def _stream_chat(provider, messages, api_key, model=None, **_kwargs):
+        recibido["messages"] = messages
+        yield "Respuesta."
+
+    monkeypatch.setattr(chat_module.AIService, "stream_chat", staticmethod(_stream_chat))
+    resp = client.post(
+        f"{api_v1_prefix}/chat/completions",
+        json={
+            "provider": "edumind",
+            "messages": [
+                {"role": "user", "content": "La madre escribe desde madre@example.com."},
+                {"role": "assistant", "content": "Entendido."},
+                {
+                    "role": "user",
+                    "content": "Su DNI es 12345678Z y su móvil el 612 34 56 78. Sesiones: 8 10 12 14 16.",
+                },
+            ],
+        },
+    )
+    assert resp.status_code == 200, resp.text
+    enviado = " ".join(m["content"] for m in recibido["messages"])
+    assert "madre@example.com" not in enviado
+    assert "12345678Z" not in enviado
+    assert "612 34 56 78" not in enviado
+    assert "[correo]" in enviado and "[dni]" in enviado and "[teléfono]" in enviado
+    # Las listas de números del uso normal no se tocan
+    assert "Sesiones: 8 10 12 14 16." in enviado
+    assert [m["role"] for m in recibido["messages"]] == ["user", "assistant", "user"]
