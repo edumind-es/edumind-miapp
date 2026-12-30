@@ -284,7 +284,9 @@ export function EngineSelector({ currentEngine, onSelect, apiKey, onApiKeyChange
 
     return (
         <div className="relative z-50">
+            {/* type="button": el selector vive dentro del formulario y no debe enviarlo */}
             <button
+                type="button"
                 onClick={() => setIsOpen(!isOpen)}
                 className="flex items-center gap-2 px-3 py-2 bg-card border border-hair hover:bg-paper-2 transition-colors text-sm font-medium"
             >
@@ -363,6 +365,7 @@ export function EngineSelector({ currentEngine, onSelect, apiKey, onApiKeyChange
                         {normalizedEngines.map((engine) => (
                             <button
                                 key={engine.id}
+                                type="button"
                                 disabled={engine.enabled === false}
                                 onClick={() => {
                                     if (engine.enabled === false) return;

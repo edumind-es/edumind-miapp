@@ -86,6 +86,7 @@ export function NEAEDetailedSelector({ cases, onChange }: NEAEDetailedSelectorPr
                                 </div>
                                 {selected && (
                                     <button
+                                        type="button"
                                         onClick={(e) => {
                                             e.stopPropagation();
                                             setExpanded(isExpanded ? null : category.id);
