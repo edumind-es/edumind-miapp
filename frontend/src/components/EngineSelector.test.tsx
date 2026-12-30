@@ -124,4 +124,30 @@ describe("EngineSelector", () => {
         expect(screen.queryByRole("dialog")).toBeNull();
         expect(onSelect).not.toHaveBeenCalled();
     });
+
+    it("dentro de un formulario, abrir el selector o elegir motor no lo envía", async () => {
+        mockDevice(true);
+        vi.resetModules();
+        const { EngineSelector } = await import("./EngineSelector");
+        const onSubmit = vi.fn((e: { preventDefault: () => void }) => e.preventDefault());
+        const onSelect = vi.fn();
+        render(
+            <form onSubmit={onSubmit}>
+                <EngineSelector currentEngine="webgpu" onSelect={onSelect} apiKey="" onApiKeyChange={() => undefined} />
+            </form>
+        );
+        await waitFor(() => expect(authFetch).toHaveBeenCalledWith("/config/engines"));
+
+        // Botón «Cambiar»: abre el desplegable
+        fireEvent.click(screen.getByText("Cambiar"));
+        // Elegir un motor de la lista (pide aviso, pero tampoco debe enviar)
+        fireEvent.click(await screen.findByText("Nube EDUmind"));
+        // Botón «Cerrar»
+        fireEvent.click(screen.getByText("Cerrar"));
+
+        expect(onSubmit).not.toHaveBeenCalled();
+        for (const button of Array.from(document.querySelectorAll("form button"))) {
+            expect((button as HTMLButtonElement).type).toBe("button");
+        }
+    });
 });

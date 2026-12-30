@@ -40,6 +40,11 @@ interface GeneratorLayoutProps {
     onRetry?: () => void;
     isLoading?: boolean;
     onCancel?: () => void;
+    /**
+     * Texto del resultado para copiar, editar y exportar. Si no se pasa, se extrae del
+     * preview, y entonces arrastra cualquier rótulo o botón que el preview contenga.
+     */
+    outputText?: string;
 }
 
 const DEFAULT_EMPTY_PREVIEW = "El contenido generado aparecerá aquí.";
@@ -98,9 +103,10 @@ export function GeneratorLayout({
     errorMessage = null,
     onRetry,
     isLoading = false,
-    onCancel
+    onCancel,
+    outputText
 }: GeneratorLayoutProps) {
-    const previewText = useMemo(() => extractTextFromChildren(preview), [preview]);
+    const previewText = useMemo(() => outputText ?? extractTextFromChildren(preview), [outputText, preview]);
     const cleanedPreviewText = useMemo(() => cleanGeneratedText(previewText), [previewText]);
     const [editableOutput, setEditableOutput] = useState(cleanedPreviewText);
     const [mobileView, setMobileView] = useState<"form" | "output">("form");

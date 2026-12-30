@@ -100,7 +100,7 @@ export default function ReinforcementPlanTool() {
             } catch (loadError) {
                 console.error(loadError);
                 setCurriculumError(
-                    "No se pudo cargar el catalogo curricular de Galicia. Puedes continuar con contenidos manuales."
+                    "No se pudo cargar el catálogo curricular de Galicia. Puedes continuar con contenidos manuales."
                 );
             } finally {
                 setCurriculumLoading(false);
@@ -169,7 +169,7 @@ export default function ReinforcementPlanTool() {
 
     return (
         <GeneratorLayout
-            title="Plan de Refuerzo (Atencion a la Diversidad)"
+            title="Plan de Refuerzo (Atención a la Diversidad)"
             description="Genera planes de refuerzo anonimizados, estructurados y alineados con normativa de Galicia."
             errorMessage={error || localValidationError}
             onRetry={retryLast}
@@ -179,7 +179,7 @@ export default function ReinforcementPlanTool() {
                 <div className="lam-prose">
                     {!output && !loading ? (
                         <span className="text-ink-3">
-                            El plan de refuerzo se mostrara aqui con estructura operativa.
+                            El plan de refuerzo se mostrará aquí con estructura operativa.
                         </span>
                     ) : null}
                     {output ? <div className="whitespace-pre-wrap">{output}</div> : null}
@@ -197,16 +197,16 @@ export default function ReinforcementPlanTool() {
                 <CurriculumMatrixSelector value={matriz} onChange={setMatriz} />
 
                 <div className="lam-note vigencia">
-                    <span className="tag">Proteccion de datos activa</span>
+                    <span className="tag">Protección de datos activa</span>
                     <p className="m-0 text-sm">
                         Este formulario no recoge nombre, apellidos ni identificadores personales. El plan se
-                        genera de forma anonima.
+                        genera de forma anónima.
                     </p>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                        <label className="lam-label" htmlFor="reinforcementplan-area-educativa">Area educativa</label>
+                        <label className="lam-label" htmlFor="reinforcementplan-area-educativa">Área educativa</label>
                         <select id="reinforcementplan-area-educativa"
                             required
                             value={formData.area_educativa}
@@ -319,12 +319,12 @@ export default function ReinforcementPlanTool() {
                             setFormData((prev) => ({ ...prev, contenidos_manual: event.target.value }))
                         }
                         className="lam-input h-24 resize-none"
-                        placeholder="Si necesitas, añade contenidos manuales (separados por linea, coma o punto y coma)."
+                        placeholder="Si necesitas, añade contenidos manuales (separados por línea, coma o punto y coma)."
                     />
                 </div>
 
                 <div className="space-y-2">
-                    <label className="lam-label" htmlFor="reinforcementplan-criterios-de-evaluacion-asociados">Criterios de evaluacion asociados</label>
+                    <label className="lam-label" htmlFor="reinforcementplan-criterios-de-evaluacion-asociados">Criterios de evaluación asociados</label>
                     <textarea id="reinforcementplan-criterios-de-evaluacion-asociados"
                         required
                         value={formData.criterios_evaluacion}
@@ -332,13 +332,13 @@ export default function ReinforcementPlanTool() {
                             setFormData((prev) => ({ ...prev, criterios_evaluacion: event.target.value }))
                         }
                         className="lam-input h-24 resize-none"
-                        placeholder="Describe criterios vinculados al area y al contenido no superado."
+                        placeholder="Describe criterios vinculados al área y al contenido no superado."
                     />
                 </div>
 
                 <div className="space-y-2">
                     <label className="lam-label">
-                        Instrumentos de evaluacion aplicados y datos de evidencia
+                        Instrumentos de evaluación aplicados y datos de evidencia
                     </label>
                     <textarea
                         required
@@ -347,7 +347,7 @@ export default function ReinforcementPlanTool() {
                             setFormData((prev) => ({ ...prev, instrumentos_evaluacion: event.target.value }))
                         }
                         className="lam-input h-24 resize-none"
-                        placeholder="Ej: pruebas escritas, rubricas, observacion sistematica, tareas de desempeno..."
+                        placeholder="Ej: pruebas escritas, rúbricas, observación sistemática, tareas de desempeño..."
                     />
                 </div>
 

@@ -51,6 +51,8 @@ export default function QuestionTool() {
             onRetry={retryLast}
             isLoading={loading}
             onCancel={cancelGeneration}
+            // Solo el GIFT: sin esto, «Copiar» y TXT arrastran los rótulos del preview
+            outputText={output}
             preview={
                 <div className="lam-prose">
                     {!output && !loading && <span className="text-ink-3">Esperando preguntas...</span>}
