@@ -53,6 +53,8 @@ export default function DiversityTool() {
             onRetry={retryLast}
             isLoading={loading}
             onCancel={cancelGeneration}
+            // Sin salida real, el rótulo de espera no cuenta como resultado
+            outputText={output}
             preview={
                 <div className="lam-prose">
                     {!output && !loading && <span className="text-ink-3">La propuesta de intervención aparecerá aquí...</span>}

@@ -55,6 +55,8 @@ export default function MinutesTool() {
             onRetry={retryLast}
             isLoading={loading}
             onCancel={cancelGeneration}
+            // Sin salida real, el rótulo de espera no cuenta como resultado
+            outputText={output}
             preview={
                 <div className="lam-prose">
                     {!output && !loading && <span className="text-ink-3">El acta generada aparecerá aquí...</span>}

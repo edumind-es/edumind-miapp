@@ -87,6 +87,8 @@ export default function WorksheetsTool() {
             onRetry={retryLast}
             isLoading={loading}
             onCancel={cancelGeneration}
+            // Solo la ficha: sin esto, lo copiado y exportado arrastra «Imprimir / PDF»
+            outputText={output}
             preview={
                 <div className="lam-prose">
                     {!output && !loading && <span className="text-ink-3">Esperando generación...</span>}

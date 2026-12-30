@@ -56,6 +56,8 @@ export default function CaseTool() {
             onRetry={retryLast}
             isLoading={loading}
             onCancel={cancelGeneration}
+            // Sin salida real, el rótulo de espera no cuenta como resultado
+            outputText={output}
             preview={
                 <div className="lam-prose">
                     {!output && !loading && <span className="text-ink-3">El supuesto generado aparecerá aquí...</span>}

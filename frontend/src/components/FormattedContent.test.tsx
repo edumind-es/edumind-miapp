@@ -18,4 +18,21 @@ describe("FormattedContent", () => {
         expect(screen.getByText(/nivel confianza/i)).toBeTruthy();
         expect(screen.getByText("Sí")).toBeTruthy();
     });
+    it("pone tilde en los rótulos de las claves conocidas y deja las demás como estaban", () => {
+        render(
+            <FormattedContent
+                content={JSON.stringify({
+                    analisis: "Texto",
+                    puntuacion_global: 7,
+                    proximos_pasos: ["Uno"],
+                    requiere_revision_humana: true,
+                    normativa_recomendada: ["LOMLOE"],
+                })}
+            />
+        );
+        for (const label of ["Análisis", "Puntuación global", "Próximos pasos", "Requiere revisión humana", "Normativa recomendada"]) {
+            expect(screen.getByText(label)).toBeTruthy();
+        }
+        expect(screen.queryByText("Analisis")).toBeNull();
+    });
 });

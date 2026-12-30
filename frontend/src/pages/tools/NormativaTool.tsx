@@ -132,6 +132,9 @@ export default function NormativaTool() {
             onRetry={retryLast}
             isLoading={busy}
             onCancel={cancelGeneration}
+            // Solo la respuesta se copia y exporta; el panel de fuentes se queda en pantalla.
+            outputText={output}
+            keepOwnPreview
             preview={
                 <div className="flex flex-col h-full">
                     {!output && !busy && (

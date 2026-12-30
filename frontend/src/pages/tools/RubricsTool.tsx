@@ -5,7 +5,6 @@
 
 import { useMemo, useState } from "react";
 import { GeneratorLayout } from "@/layouts/GeneratorLayout";
-import { exportService } from "@/lib/export-service";
 import { parseRubric, rubricToCsv, rubricToPlainText } from "@/lib/rubric-format";
 import { generatorService } from "@/lib/generator-service";
 import { EngineSelector } from "@/components/EngineSelector";
@@ -56,14 +55,12 @@ export default function RubricsTool() {
         window.URL.revokeObjectURL(url);
     };
 
-    const handleDownloadDocx = async () => {
-        if (!rubric) return;
-        try {
-            await exportService.toDocx({ content: rubricToPlainText(rubric), filename: baseFilename, title: rubric.titulo });
-        } catch (err) {
-            console.error(err);
-        }
-    };
+    // Texto plano de la rúbrica: lo que usan «Copiar», TXT, Word y «Editar texto» de la barra.
+    // Lleva el título delante porque el Word de la barra se titula con el nombre de la herramienta.
+    const plainText = useMemo(
+        () => (rubric ? `${rubric.titulo.toUpperCase()}\n\n${rubricToPlainText(rubric)}` : loading ? "" : output),
+        [rubric, loading, output]
+    );
 
     return (
         <GeneratorLayout
@@ -76,6 +73,10 @@ export default function RubricsTool() {
             onRetry={retryLast}
             isLoading={loading}
             onCancel={cancelGeneration}
+            outputText={plainText}
+            // Con rúbrica válida se ve la tabla; los avisos de revisión leen el JSON crudo.
+            keepOwnPreview={Boolean(rubric)}
+            reviewSource={loading ? undefined : output}
             preview={
                 <div className="lam-prose">
                     {!output && !loading && <span className="text-ink-3">Esperando generación...</span>}
@@ -86,14 +87,10 @@ export default function RubricsTool() {
                                     <h2 className="m-0 text-[20px] font-bold">{rubric.titulo}</h2>
                                     {rubric.area ? <p className="m-0 text-ink-2 text-[13px]">{rubric.area}</p> : null}
                                 </div>
-                                <div className="flex gap-2">
-                                    <button type="button" onClick={handleDownloadCsv} className="lam-btn lam-btn-sm">
-                                        CSV iDoceo/Additio
-                                    </button>
-                                    <button type="button" onClick={() => void handleDownloadDocx()} className="lam-btn lam-btn-sm lam-btn-ghost">
-                                        Word
-                                    </button>
-                                </div>
+                                {/* El Word está en la barra superior, junto a Copiar y TXT. */}
+                                <button type="button" onClick={handleDownloadCsv} className="lam-btn lam-btn-sm">
+                                    CSV iDoceo/Additio
+                                </button>
                             </div>
                             <div className="overflow-x-auto">
                                 <table className="w-full border-collapse text-[13px]">
