@@ -109,8 +109,15 @@ export default function Home() {
                     </p>
                     <div className="flex flex-wrap items-center gap-4">
                         <Link to="/chat" className="lam-btn">Abrir el chat IA</Link>
-                        <span className="lam-stamp">Beta · Marca registrada OEPM</span>
+                        <span className="lam-stamp">Beta · Gratuita · Código abierto</span>
                     </div>
+
+                    {/* Declaración explícita de gratuidad: sin planes de pago ni modelo freemium */}
+                    <p className="mt-6 text-ink-2 max-w-[60ch]">
+                        MiApp es gratuita y de código abierto (AGPL-3.0 / EUPL-1.2). No tiene planes de pago,
+                        funciones bloqueadas, publicidad ni ánimo de lucro. La cuenta, también gratuita, solo
+                        sirve para guardar tus clases y proteger los datos.
+                    </p>
 
                     <div className="flex flex-wrap border-t border-hair mt-9">
                         {["Sin rastreadores", "IA local, servidor EDUmind o clave propia", "Currículo LOMLOE autonómico"].map((item) => (
@@ -168,7 +175,15 @@ export default function Home() {
                         </div>
                         <div>
                             <dt>Autoría</dt>
-                            <dd>EDUmind® · Luis Vilela Acuña</dd>
+                            <dd>EDUmind · Luis Vilela Acuña</dd>
+                        </div>
+                        <div>
+                            <dt>Coste</dt>
+                            <dd>Gratuita. Sin planes de pago ni versión de pago</dd>
+                        </div>
+                        <div>
+                            <dt>Licencia</dt>
+                            <dd>Software libre · AGPL-3.0-or-later / EUPL-1.2</dd>
                         </div>
                     </dl>
                     <div className="mt-6">

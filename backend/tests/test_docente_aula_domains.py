@@ -105,10 +105,10 @@ def _create_resource(
 
 
 @pytest.fixture
-def teacher_premium_context():
+def docente_aula_context():
     with Session(engine) as session:
-        teacher = _create_user(session, role=UserRole.TEACHER_PREMIUM, prefix="teacher")
-        other_teacher = _create_user(session, role=UserRole.TEACHER_PREMIUM, prefix="other_teacher")
+        teacher = _create_user(session, role=UserRole.DOCENTE_AULA, prefix="teacher")
+        other_teacher = _create_user(session, role=UserRole.DOCENTE_AULA, prefix="other_teacher")
         teacher_id = teacher.id
         other_teacher_id = other_teacher.id
         teacher_username = teacher.username
@@ -131,15 +131,15 @@ def teacher_premium_context():
     def _override():
         return teacher_snapshot
 
-    app.dependency_overrides[classroom_api.require_teacher_premium] = _override
-    app.dependency_overrides[planner_api.require_teacher_premium] = _override
-    app.dependency_overrides[resources_api.require_teacher_premium] = _override
+    app.dependency_overrides[classroom_api.require_docente_aula] = _override
+    app.dependency_overrides[planner_api.require_docente_aula] = _override
+    app.dependency_overrides[resources_api.require_docente_aula] = _override
 
     yield {"teacher_id": teacher_id, "other_teacher_id": other_teacher_id}
 
-    app.dependency_overrides.pop(classroom_api.require_teacher_premium, None)
-    app.dependency_overrides.pop(planner_api.require_teacher_premium, None)
-    app.dependency_overrides.pop(resources_api.require_teacher_premium, None)
+    app.dependency_overrides.pop(classroom_api.require_docente_aula, None)
+    app.dependency_overrides.pop(planner_api.require_docente_aula, None)
+    app.dependency_overrides.pop(resources_api.require_docente_aula, None)
 
     user_ids = {teacher_id, other_teacher_id}
 
@@ -186,7 +186,7 @@ def teacher_premium_context():
         session.commit()
 
 
-def test_classroom_create_rejects_invalid_academic_year(client, api_v1_prefix, teacher_premium_context):
+def test_classroom_create_rejects_invalid_academic_year(client, api_v1_prefix, docente_aula_context):
     response = client.post(
         f"{api_v1_prefix}/classroom/classes",
         json={
@@ -202,9 +202,9 @@ def test_classroom_create_rejects_invalid_academic_year(client, api_v1_prefix, t
 
 
 def test_classroom_update_rejects_reduction_when_removed_students_have_notes(
-    client, api_v1_prefix, teacher_premium_context
+    client, api_v1_prefix, docente_aula_context
 ):
-    teacher_id = teacher_premium_context["teacher_id"]
+    teacher_id = docente_aula_context["teacher_id"]
     with Session(engine) as session:
         teacher_class = _create_class(session, user_id=teacher_id, student_count=3)
         teacher_class_id = teacher_class.id
@@ -234,8 +234,8 @@ def test_classroom_update_rejects_reduction_when_removed_students_have_notes(
         assert len(students) == 3
 
 
-def test_classroom_schedule_rejects_overlapping_slot(client, api_v1_prefix, teacher_premium_context):
-    teacher_id = teacher_premium_context["teacher_id"]
+def test_classroom_schedule_rejects_overlapping_slot(client, api_v1_prefix, docente_aula_context):
+    teacher_id = docente_aula_context["teacher_id"]
     with Session(engine) as session:
         teacher_class = _create_class(session, user_id=teacher_id)
         teacher_class_id = teacher_class.id
@@ -264,10 +264,10 @@ def test_classroom_schedule_rejects_overlapping_slot(client, api_v1_prefix, teac
 
 
 def test_resources_save_rejects_foreign_class_and_does_not_persist_resource(
-    client, api_v1_prefix, teacher_premium_context
+    client, api_v1_prefix, docente_aula_context
 ):
-    teacher_id = teacher_premium_context["teacher_id"]
-    other_teacher_id = teacher_premium_context["other_teacher_id"]
+    teacher_id = docente_aula_context["teacher_id"]
+    other_teacher_id = docente_aula_context["other_teacher_id"]
     with Session(engine) as session:
         foreign_class = _create_class(session, user_id=other_teacher_id)
         foreign_class_id = foreign_class.id
@@ -295,9 +295,9 @@ def test_resources_save_rejects_foreign_class_and_does_not_persist_resource(
         assert saved is None
 
 
-def test_planner_create_rejects_foreign_resource_reference(client, api_v1_prefix, teacher_premium_context):
-    teacher_id = teacher_premium_context["teacher_id"]
-    other_teacher_id = teacher_premium_context["other_teacher_id"]
+def test_planner_create_rejects_foreign_resource_reference(client, api_v1_prefix, docente_aula_context):
+    teacher_id = docente_aula_context["teacher_id"]
+    other_teacher_id = docente_aula_context["other_teacher_id"]
     with Session(engine) as session:
         teacher_class = _create_class(session, user_id=teacher_id)
         teacher_class_id = teacher_class.id
@@ -329,10 +329,10 @@ def test_planner_create_rejects_foreign_resource_reference(client, api_v1_prefix
 
 
 def test_planner_update_rejects_foreign_resource_and_preserves_existing_entry(
-    client, api_v1_prefix, teacher_premium_context
+    client, api_v1_prefix, docente_aula_context
 ):
-    teacher_id = teacher_premium_context["teacher_id"]
-    other_teacher_id = teacher_premium_context["other_teacher_id"]
+    teacher_id = docente_aula_context["teacher_id"]
+    other_teacher_id = docente_aula_context["other_teacher_id"]
     with Session(engine) as session:
         teacher_class = _create_class(session, user_id=teacher_id)
         teacher_class_id = teacher_class.id
@@ -369,9 +369,9 @@ def test_planner_update_rejects_foreign_resource_and_preserves_existing_entry(
 
 
 def test_planner_generate_sequence_preview_returns_structured_sessions(
-    client, api_v1_prefix, teacher_premium_context
+    client, api_v1_prefix, docente_aula_context
 ):
-    teacher_id = teacher_premium_context["teacher_id"]
+    teacher_id = docente_aula_context["teacher_id"]
     with Session(engine) as session:
         teacher_class = _create_class(
             session,
@@ -444,9 +444,9 @@ def test_planner_generate_sequence_preview_returns_structured_sessions(
 
 
 def test_planner_generate_sequence_persist_creates_entries_and_planning_resource(
-    client, api_v1_prefix, teacher_premium_context
+    client, api_v1_prefix, docente_aula_context
 ):
-    teacher_id = teacher_premium_context["teacher_id"]
+    teacher_id = docente_aula_context["teacher_id"]
     with Session(engine) as session:
         teacher_class = _create_class(session, user_id=teacher_id, course="6º Primaria", group="B")
         teacher_class_id = teacher_class.id
@@ -516,10 +516,10 @@ def test_planner_generate_sequence_persist_creates_entries_and_planning_resource
 
 
 def test_planner_generate_sequence_rejects_foreign_linked_resource(
-    client, api_v1_prefix, teacher_premium_context
+    client, api_v1_prefix, docente_aula_context
 ):
-    teacher_id = teacher_premium_context["teacher_id"]
-    other_teacher_id = teacher_premium_context["other_teacher_id"]
+    teacher_id = docente_aula_context["teacher_id"]
+    other_teacher_id = docente_aula_context["other_teacher_id"]
     with Session(engine) as session:
         teacher_class = _create_class(session, user_id=teacher_id)
         teacher_class_id = teacher_class.id

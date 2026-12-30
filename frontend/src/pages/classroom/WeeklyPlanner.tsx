@@ -2,7 +2,7 @@
  * Copyright (C) 2024-2025 EDUmind - Los Mundos Edufis
  * Author: Luis Vilela Acuña
  *
- * WeeklyPlanner - Weekly planning workspace for Teacher Premium
+ * WeeklyPlanner - Weekly planning workspace for Docente con aula
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";

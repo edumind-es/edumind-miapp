@@ -17,7 +17,7 @@
 #
 
 """
-Resources API - Teacher Premium Only
+Resources API - solo usuarios con sesión iniciada
 Gestión de recursos generados por IA y vinculación a clases
 """
 
@@ -38,7 +38,7 @@ from app.api.v1.auth import get_current_user
 router = APIRouter()
 
 
-def require_teacher_premium(current_user: User = Depends(get_current_user)) -> User:
+def require_docente_aula(current_user: User = Depends(get_current_user)) -> User:
     """Verificar que el usuario está autenticado (cualquier rol registrado via SSO)"""
     return current_user
 
@@ -66,7 +66,7 @@ def get_resources(
     resource_type: Optional[ResourceType] = Query(None),
     limit: int = Query(50, le=100),
     offset: int = Query(0),
-    user: User = Depends(require_teacher_premium),
+    user: User = Depends(require_docente_aula),
     db: Session = Depends(get_session)
 ):
     """Listar recursos guardados del usuario"""
@@ -86,7 +86,7 @@ def get_resources(
 @router.post("/", response_model=ResourceResponse, status_code=201)
 def save_resource(
     data: ResourceSaveRequest,
-    user: User = Depends(require_teacher_premium),
+    user: User = Depends(require_docente_aula),
     db: Session = Depends(get_session)
 ):
     """Guardar recurso generado por IA"""
@@ -130,7 +130,7 @@ def save_resource(
 @router.get("/{resource_id}", response_model=ResourceResponse)
 def get_resource(
     resource_id: int,
-    user: User = Depends(require_teacher_premium),
+    user: User = Depends(require_docente_aula),
     db: Session = Depends(get_session)
 ):
     """Obtener detalles de un recurso"""
@@ -140,7 +140,7 @@ def get_resource(
 @router.delete("/{resource_id}", status_code=204)
 def delete_resource(
     resource_id: int,
-    user: User = Depends(require_teacher_premium),
+    user: User = Depends(require_docente_aula),
     db: Session = Depends(get_session)
 ):
     """Eliminar recurso y sus links"""
@@ -162,7 +162,7 @@ def delete_resource(
 def link_resource_to_class(
     resource_id: int,
     data: ResourceLinkRequest,
-    user: User = Depends(require_teacher_premium),
+    user: User = Depends(require_docente_aula),
     db: Session = Depends(get_session)
 ):
     """Vincular recurso a una clase"""
@@ -195,7 +195,7 @@ def link_resource_to_class(
 def unlink_resource_from_class(
     resource_id: int,
     class_id: int,
-    user: User = Depends(require_teacher_premium),
+    user: User = Depends(require_docente_aula),
     db: Session = Depends(get_session)
 ):
     """Desvincular recurso de una clase"""
@@ -217,7 +217,7 @@ def unlink_resource_from_class(
 @router.get("/by-class/{class_id}", response_model=List[ResourceResponse])
 def get_resources_by_class(
     class_id: int,
-    user: User = Depends(require_teacher_premium),
+    user: User = Depends(require_docente_aula),
     db: Session = Depends(get_session)
 ):
     """Obtener recursos vinculados a una clase"""

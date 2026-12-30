@@ -2,7 +2,7 @@
  * Copyright (C) 2024-2025 EDUmind - Los Mundos Edufis
  * Author: Luis Vilela Acuña
  *
- * Classroom Service - API calls for Teacher Premium class management
+ * Classroom Service - API calls for Docente con aula class management
  */
 
 import api from './api';

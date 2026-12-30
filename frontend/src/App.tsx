@@ -41,7 +41,7 @@ const ClassDetail = lazy(() => import("./pages/classroom/ClassDetail"));
 const Navbar = lazy(() => import("./components/Navbar"));
 const EDUmindFooter = lazy(() => import("./components/EDUmindFooter"));
 
-const ANY_SIGNED_IN_ROLE = ["teacher_premium", "admin", "docente", "opositor", "centro"];
+const ANY_SIGNED_IN_ROLE = ["docente_aula", "admin", "docente", "opositor", "centro"];
 
 function RouteFallback() {
   return (
@@ -114,7 +114,7 @@ function App() {
 
           <Suspense fallback={null}>
             <EDUmindFooter
-              appName="EDUmind® MiApp"
+              appName="EDUmind MiApp"
               version="1.0.0"
               versionStage="Beta"
               hideNavigation={true}

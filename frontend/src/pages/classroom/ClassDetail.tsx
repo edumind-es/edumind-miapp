@@ -134,7 +134,7 @@ export default function ClassDetail() {
                     `).join('')}
                 </table>
                 <p class="pie">
-                    EDUmind® · Luis Vilela Acuña · MiApp. Documento confidencial:
+                    EDUmind · Luis Vilela Acuña · MiApp. Documento confidencial:
                     la asociación de nombres a códigos debe realizarse en papel.
                 </p>
             </body>

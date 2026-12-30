@@ -17,7 +17,7 @@
 #
 
 """
-Weekly Planner API - Teacher Premium Only
+Weekly Planner API - solo usuarios con sesión iniciada
 Gestión del planner semanal con entradas vinculadas a clases y recursos
 """
 
@@ -306,7 +306,7 @@ def _build_planning_summary(
     return "\n".join(lines)
 
 
-def require_teacher_premium(current_user: User = Depends(get_current_user)) -> User:
+def require_docente_aula(current_user: User = Depends(get_current_user)) -> User:
     """Verificar que el usuario está autenticado (cualquier rol registrado via SSO)"""
     return current_user
 
@@ -363,7 +363,7 @@ def _find_duplicate_entry(
 @router.get("/week", response_model=List[PlannerEntryResponse])
 def get_week_planner(
     start_date: date = Query(..., description="Lunes de la semana"),
-    user: User = Depends(require_teacher_premium),
+    user: User = Depends(require_docente_aula),
     db: Session = Depends(get_session)
 ):
     """Obtener entradas del planner para una semana completa"""
@@ -381,7 +381,7 @@ def get_week_planner(
 @router.get("/day", response_model=List[PlannerEntryResponse])
 def get_day_planner(
     day: date = Query(..., description="Fecha del día"),
-    user: User = Depends(require_teacher_premium),
+    user: User = Depends(require_docente_aula),
     db: Session = Depends(get_session)
 ):
     """Obtener entradas del planner para un día específico"""
@@ -396,7 +396,7 @@ def get_day_planner(
 @router.post("/entries", response_model=PlannerEntryResponse, status_code=201)
 def create_planner_entry(
     data: PlannerEntryCreate,
-    user: User = Depends(require_teacher_premium),
+    user: User = Depends(require_docente_aula),
     db: Session = Depends(get_session)
 ):
     """Crear nueva entrada en el planner"""
@@ -434,7 +434,7 @@ def create_planner_entry(
 @router.get("/entries/{entry_id}", response_model=PlannerEntryResponse)
 def get_planner_entry(
     entry_id: int,
-    user: User = Depends(require_teacher_premium),
+    user: User = Depends(require_docente_aula),
     db: Session = Depends(get_session)
 ):
     """Obtener detalles de una entrada del planner"""
@@ -445,7 +445,7 @@ def get_planner_entry(
 def update_planner_entry(
     entry_id: int,
     data: PlannerEntryUpdate,
-    user: User = Depends(require_teacher_premium),
+    user: User = Depends(require_docente_aula),
     db: Session = Depends(get_session)
 ):
     """Actualizar entrada del planner"""
@@ -470,7 +470,7 @@ def update_planner_entry(
 def update_entry_status(
     entry_id: int,
     status: PlannerEntryStatus,
-    user: User = Depends(require_teacher_premium),
+    user: User = Depends(require_docente_aula),
     db: Session = Depends(get_session)
 ):
     """Cambiar estado de una entrada"""
@@ -488,7 +488,7 @@ def update_entry_status(
 @router.delete("/entries/{entry_id}", status_code=204)
 def delete_planner_entry(
     entry_id: int,
-    user: User = Depends(require_teacher_premium),
+    user: User = Depends(require_docente_aula),
     db: Session = Depends(get_session)
 ):
     """Eliminar entrada del planner"""
@@ -501,7 +501,7 @@ def delete_planner_entry(
 def create_entries_from_schedule(
     start_date: date = Query(..., description="Fecha de inicio"),
     weeks: int = Query(1, ge=1, le=12, description="Número de semanas"),
-    user: User = Depends(require_teacher_premium),
+    user: User = Depends(require_docente_aula),
     db: Session = Depends(get_session)
 ):
     """
@@ -569,7 +569,7 @@ def create_entries_from_schedule(
 @router.post("/entries/generate-sequence", response_model=PlannerSequenceGenerateResponse)
 def generate_planner_sequence(
     data: PlannerSequenceGenerateRequest,
-    user: User = Depends(require_teacher_premium),
+    user: User = Depends(require_docente_aula),
     db: Session = Depends(get_session),
 ):
     teacher_class = _get_owned_class_or_404(db, data.class_id, user.id)

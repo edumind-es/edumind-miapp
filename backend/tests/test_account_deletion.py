@@ -35,7 +35,7 @@ from main import app
 # Nota: los tests reciben `client` aunque no lo usen porque arrancar la app crea las tablas (en CI la BD empieza vacía).
 
 
-def _crear_usuario_con_datos(session: Session, *, role: UserRole = UserRole.TEACHER_PREMIUM) -> User:
+def _crear_usuario_con_datos(session: Session, *, role: UserRole = UserRole.DOCENTE_AULA) -> User:
     tag = uuid4().hex[:8]
     user = User(
         username=f"borrar_{tag}",

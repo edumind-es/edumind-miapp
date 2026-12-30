@@ -17,7 +17,7 @@
 #
 
 """
-Classroom Management API - Teacher Premium Only
+Classroom Management API - solo usuarios con sesión iniciada
 Gestión de clases, horarios y alumnado anonimizado
 """
 
@@ -39,7 +39,7 @@ from app.api.v1.auth import get_current_user
 router = APIRouter()
 
 
-def require_teacher_premium(current_user: User = Depends(get_current_user)) -> User:
+def require_docente_aula(current_user: User = Depends(get_current_user)) -> User:
     """Verificar que el usuario está autenticado (cualquier rol registrado via SSO)"""
     return current_user
 
@@ -128,7 +128,7 @@ def _has_schedule_overlap(
 
 @router.get("/classes", response_model=List[TeacherClassResponse])
 def get_classes(
-    user: User = Depends(require_teacher_premium),
+    user: User = Depends(require_docente_aula),
     db: Session = Depends(get_session)
 ):
     """Listar todas las clases del docente"""
@@ -142,7 +142,7 @@ def get_classes(
 @router.post("/classes", response_model=TeacherClassResponse, status_code=201)
 def create_class(
     data: TeacherClassCreate,
-    user: User = Depends(require_teacher_premium),
+    user: User = Depends(require_docente_aula),
     db: Session = Depends(get_session)
 ):
     """Crear nueva clase y generar códigos de alumnos automáticamente"""
@@ -188,7 +188,7 @@ def create_class(
 @router.get("/classes/{class_id}", response_model=TeacherClassResponse)
 def get_class(
     class_id: int,
-    user: User = Depends(require_teacher_premium),
+    user: User = Depends(require_docente_aula),
     db: Session = Depends(get_session)
 ):
     """Obtener detalles de una clase"""
@@ -199,7 +199,7 @@ def get_class(
 def update_class(
     class_id: int,
     data: TeacherClassUpdate,
-    user: User = Depends(require_teacher_premium),
+    user: User = Depends(require_docente_aula),
     db: Session = Depends(get_session)
 ):
     """Actualizar clase"""
@@ -249,7 +249,7 @@ def update_class(
 @router.delete("/classes/{class_id}", status_code=204)
 def delete_class(
     class_id: int,
-    user: User = Depends(require_teacher_premium),
+    user: User = Depends(require_docente_aula),
     db: Session = Depends(get_session)
 ):
     """Eliminar la clase y sus datos (horario, códigos de alumnado, vínculos y planificador)."""
@@ -266,7 +266,7 @@ def delete_class(
 @router.get("/classes/{class_id}/schedule", response_model=List[ClassScheduleResponse])
 def get_schedule(
     class_id: int,
-    user: User = Depends(require_teacher_premium),
+    user: User = Depends(require_docente_aula),
     db: Session = Depends(get_session)
 ):
     """Obtener horario de una clase"""
@@ -279,7 +279,7 @@ def get_schedule(
 def add_schedule_slot(
     class_id: int,
     data: ClassScheduleCreate,
-    user: User = Depends(require_teacher_premium),
+    user: User = Depends(require_docente_aula),
     db: Session = Depends(get_session)
 ):
     """Añadir slot de horario a una clase"""
@@ -313,7 +313,7 @@ def add_schedule_slot(
 def delete_schedule_slot(
     class_id: int,
     schedule_id: int,
-    user: User = Depends(require_teacher_premium),
+    user: User = Depends(require_docente_aula),
     db: Session = Depends(get_session)
 ):
     """Eliminar slot de horario"""
@@ -333,7 +333,7 @@ def delete_schedule_slot(
 @router.get("/classes/{class_id}/students", response_model=List[StudentCodeResponse])
 def get_students(
     class_id: int,
-    user: User = Depends(require_teacher_premium),
+    user: User = Depends(require_docente_aula),
     db: Session = Depends(get_session)
 ):
     """Obtener lista de códigos de alumnos"""
@@ -349,7 +349,7 @@ def update_student_note(
     class_id: int,
     student_id: int,
     data: StudentNoteUpdate,
-    user: User = Depends(require_teacher_premium),
+    user: User = Depends(require_docente_aula),
     db: Session = Depends(get_session)
 ):
     """Actualizar notas de un alumno"""
@@ -368,7 +368,7 @@ def update_student_note(
 @router.get("/classes/{class_id}/print-list", response_model=ClassStudentListResponse)
 def get_printable_student_list(
     class_id: int,
-    user: User = Depends(require_teacher_premium),
+    user: User = Depends(require_docente_aula),
     db: Session = Depends(get_session)
 ):
     """Obtener datos para documento imprimible de asignación de nombres"""

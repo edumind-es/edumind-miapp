@@ -36,7 +36,7 @@ const TOOLS: Record<ToolProfile, ToolDefinition[]> = {
 
 const ROLE_TO_TOOLS_KEY: Record<string, keyof typeof TOOLS> = {
     docente: "docente",
-    teacher_premium: "docente",
+    docente_aula: "docente",
     admin: "docente",
     opositor: "opositor",
     centro: "centro",
@@ -44,7 +44,7 @@ const ROLE_TO_TOOLS_KEY: Record<string, keyof typeof TOOLS> = {
 
 const ROLE_LABELS: Record<string, string> = {
     docente: "Docente",
-    teacher_premium: "Docente Premium",
+    docente_aula: "Docente · gestión de aula",
     admin: "Administrador",
     opositor: "Opositor",
     centro: "Centro",
