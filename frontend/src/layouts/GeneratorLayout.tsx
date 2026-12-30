@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { isValidElement, useEffect, useMemo, useState, type ReactNode } from "react";
+import { isValidElement, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { exportService } from "@/lib/export-service";
 import { authFetch } from "@/lib/auth-client";
@@ -45,6 +45,17 @@ interface GeneratorLayoutProps {
      * preview, y entonces arrastra cualquier rótulo o botón que el preview contenga.
      */
     outputText?: string;
+    /**
+     * Pinta el preview propio de la herramienta (tabla, panel de fuentes...) también cuando
+     * hay resultado, en lugar del texto formateado. Requiere outputText. Si el docente edita
+     * el texto, la vista previa pasa a mostrar lo editado, que es lo que se copia y exporta.
+     */
+    keepOwnPreview?: boolean;
+    /**
+     * Salida cruda del generador para los avisos de revisión, cuando outputText ya no es
+     * el JSON original (por ejemplo, una rúbrica pasada a texto plano).
+     */
+    reviewSource?: string;
 }
 
 const DEFAULT_EMPTY_PREVIEW = "El contenido generado aparecerá aquí.";
@@ -104,11 +115,15 @@ export function GeneratorLayout({
     onRetry,
     isLoading = false,
     onCancel,
-    outputText
+    outputText,
+    keepOwnPreview = false,
+    reviewSource
 }: GeneratorLayoutProps) {
     const previewText = useMemo(() => outputText ?? extractTextFromChildren(preview), [outputText, preview]);
     const cleanedPreviewText = useMemo(() => cleanGeneratedText(previewText), [previewText]);
     const [editableOutput, setEditableOutput] = useState(cleanedPreviewText);
+    // Marca si el docente ha cambiado el texto a mano (solo cuenta para keepOwnPreview).
+    const [edited, setEdited] = useState(false);
     const [mobileView, setMobileView] = useState<"form" | "output">("form");
     const [outputMode, setOutputMode] = useState<"preview" | "edit">("preview");
     const [copied, setCopied] = useState(false);
@@ -118,7 +133,14 @@ export function GeneratorLayout({
 
     useEffect(() => {
         setEditableOutput(cleanedPreviewText);
+        setEdited(false);
         setOutputMode("preview");
+    }, [cleanedPreviewText]);
+
+    const handleEditedValue = useCallback((value: string) => {
+        setEditableOutput(value);
+        const trimmed = value.trim();
+        setEdited(trimmed !== "" && trimmed !== cleanedPreviewText.trim());
     }, [cleanedPreviewText]);
 
     const effectiveOutput = useMemo(() => {
@@ -129,7 +151,9 @@ export function GeneratorLayout({
         return candidate;
     }, [cleanedPreviewText, editableOutput]);
     // Avisos previos al uso: revisión humana (JSON) y códigos curriculares no encontrados.
-    const reviewFlags = useMemo(() => detectReviewFlags(effectiveOutput), [effectiveOutput]);
+    const reviewFlags = useMemo(() => detectReviewFlags(reviewSource ?? effectiveOutput), [reviewSource, effectiveOutput]);
+    // El preview propio solo vale mientras el texto no se haya editado a mano.
+    const showOwnPreview = keepOwnPreview && !edited;
     const editorKey = `${previewText.length}-${previewText.slice(0, 64)}`;
     const systemProgress = useMemo(() => {
         const progressLines = previewText
@@ -351,10 +375,14 @@ export function GeneratorLayout({
                                     <EditableOutputArea
                                         key={`${editorKey}-edit`}
                                         initialValue={effectiveOutput}
-                                        onValueChange={setEditableOutput}
+                                        onValueChange={handleEditedValue}
                                         className="lam-textarea flex-1 w-full !resize-none font-mono text-[13.5px] leading-relaxed whitespace-pre-wrap"
                                         placeholder="El resultado aparecerá aquí."
                                     />
+                                ) : showOwnPreview ? (
+                                    <div className="flex-1 overflow-y-auto pr-1 lam-prose">
+                                        {preview}
+                                    </div>
                                 ) : (
                                     <div className="flex-1 overflow-y-auto pr-1 lam-prose">
                                         <FormattedContent content={effectiveOutput} />
