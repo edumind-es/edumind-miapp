@@ -11,11 +11,11 @@ echo "[1/2] Validando fases acumuladas"
 "$ROOT_DIR/scripts/phase2_verify.sh"
 
 echo ""
-echo "[2/2] Validando dominio teacher_premium"
+echo "[2/2] Validando dominio docente_aula"
 (
     cd "$BACKEND_DIR"
     env -u DEBUG PYTHONPATH=. SECRET_KEY="$PHASE3_SECRET_KEY" \
-        "$PYTEST_BIN" -q tests/test_teacher_premium_domains.py
+        "$PYTEST_BIN" -q tests/test_docente_aula_domains.py
 )
 
 echo ""

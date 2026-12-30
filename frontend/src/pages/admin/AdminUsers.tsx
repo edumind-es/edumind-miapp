@@ -10,7 +10,7 @@ import { authFetch } from "@/lib/auth-client";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { NoticeBanner } from "@/components/NoticeBanner";
 
-type UserRole = "admin" | "teacher_premium" | "docente" | "opositor" | "centro";
+type UserRole = "admin" | "docente_aula" | "docente" | "opositor" | "centro";
 
 interface UserOut {
     id: number;
@@ -21,7 +21,7 @@ interface UserOut {
     created_at: string;
 }
 
-const ROLE_OPTIONS: UserRole[] = ["admin", "teacher_premium", "docente", "opositor", "centro"];
+const ROLE_OPTIONS: UserRole[] = ["admin", "docente_aula", "docente", "opositor", "centro"];
 const getErrorMessage = (err: unknown, fallback: string): string =>
     err instanceof Error ? err.message : fallback;
 

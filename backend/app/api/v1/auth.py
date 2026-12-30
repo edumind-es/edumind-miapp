@@ -258,7 +258,7 @@ def _sanitize_next_path(next_path: Optional[str], *, default: str = "/dashboard"
 def _default_redirect_for_role(role: UserRole) -> str:
     if role == UserRole.ADMIN:
         return settings.ADMIN_PORTAL_PATH
-    if role == UserRole.TEACHER_PREMIUM:
+    if role == UserRole.DOCENTE_AULA:
         return "/classroom"
     return "/dashboard"
 
@@ -363,8 +363,8 @@ def _resolve_sso_role(claims: dict, existing_role: UserRole | None) -> UserRole:
     claim_values = _normalize_claim_values(claims.get(settings.AUTHENTIK_ROLE_CLAIM))
     if _matches_role_mapping(claim_values, settings.AUTHENTIK_ADMIN_MATCHES):
         return UserRole.ADMIN
-    if _matches_role_mapping(claim_values, settings.AUTHENTIK_TEACHER_PREMIUM_MATCHES):
-        return UserRole.TEACHER_PREMIUM
+    if _matches_role_mapping(claim_values, settings.AUTHENTIK_DOCENTE_AULA_MATCHES):
+        return UserRole.DOCENTE_AULA
     if existing_role is not None and existing_role != UserRole.ADMIN:
         # Se respeta un rol concedido desde la app, pero el rol admin solo
         # se mantiene mientras el IdP lo siga afirmando en el claim.

@@ -58,7 +58,7 @@ api_router.include_router(curriculum.router, prefix="/curriculum", tags=["curric
 api_router.include_router(profile.router, prefix="/profile", tags=["profile"])
 api_router.include_router(telemetry.router, prefix="/telemetry", tags=["telemetry"])
 
-# Teacher Premium - Gestión de Clases
+# Docente con aula - Gestión de Clases
 api_router.include_router(classroom.router, prefix="/classroom", tags=["classroom"])
 api_router.include_router(planner.router, prefix="/planner", tags=["planner"])
 api_router.include_router(resources.router, prefix="/resources", tags=["resources"])

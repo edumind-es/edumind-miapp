@@ -23,7 +23,7 @@ from enum import Enum
 
 class UserRole(str, Enum):
     ADMIN = "admin"
-    TEACHER_PREMIUM = "teacher_premium"  # Acceso a gestión de clases
+    DOCENTE_AULA = "docente_aula"  # Acceso a gestión de clases
     DOCENTE = "docente"
     OPOSITOR = "opositor"
     CENTRO = "centro"
@@ -172,7 +172,7 @@ class BackgroundTaskJob(SQLModel, table=True):
 
 
 # ============================================
-# GESTIÓN DE CLASES (Teacher Premium)
+# GESTIÓN DE CLASES (Docente con aula)
 # ============================================
 
 class TeacherClass(SQLModel, table=True):
@@ -240,7 +240,7 @@ class ResourceType(str, Enum):
 
 
 class GeneratedResource(SQLModel, table=True):
-    """Recurso generado por IA y guardado por teacher_premium"""
+    """Recurso generado por IA y guardado por docente_aula"""
     id: Optional[int] = Field(default=None, primary_key=True)
     user_id: int = Field(foreign_key="user.id", index=True)
     resource_type: ResourceType

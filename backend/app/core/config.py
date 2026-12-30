@@ -18,7 +18,7 @@
 
 from typing import List, Optional
 from pydantic_settings import BaseSettings
-from pydantic import AnyHttpUrl, field_validator, model_validator
+from pydantic import AliasChoices, AnyHttpUrl, Field, field_validator, model_validator
 from pathlib import Path
 from sqlalchemy.engine import make_url
 
@@ -62,7 +62,16 @@ class Settings(BaseSettings):
     AUTHENTIK_USERNAME_CLAIM: str = "preferred_username"
     AUTHENTIK_EMAIL_CLAIM: str = "email"
     AUTHENTIK_ADMIN_MATCHES: str = "edumind-admin"
-    AUTHENTIK_TEACHER_PREMIUM_MATCHES: str = "edumind-teacher-premium"
+    # Grupos del IdP que conceden el rol docente_aula. Se sigue aceptando el nombre
+    # heredado del grupo y de la variable de entorno para no romper instalaciones
+    # anteriores al renombrado del rol; se podrán retirar cuando estén migradas.
+    AUTHENTIK_DOCENTE_AULA_MATCHES: str = Field(
+        default="edumind-docente-aula,edumind-teacher-premium",
+        validation_alias=AliasChoices(
+            "AUTHENTIK_DOCENTE_AULA_MATCHES",
+            "AUTHENTIK_TEACHER_PREMIUM_MATCHES",
+        ),
+    )
     AUTHENTIK_DEFAULT_ROLE: str = "docente"
     AUTHENTIK_REDIRECT_PATH: str = "/api/v1/auth/sso/callback"
     AUTHENTIK_POST_LOGOUT_PATH: str = "/login"
@@ -291,7 +300,10 @@ class Settings(BaseSettings):
                 raise ValueError("AUTHENTIK_CLIENT_SECRET is required when AUTH_MODE=authentik")
             if not self.APP_BASE_URL:
                 raise ValueError("APP_BASE_URL is required when AUTH_MODE=authentik")
-        if self.AUTHENTIK_DEFAULT_ROLE not in {"admin", "teacher_premium", "docente", "opositor", "centro"}:
+        if self.AUTHENTIK_DEFAULT_ROLE == "teacher_premium":
+            # Valor heredado, anterior al renombrado del rol.
+            self.AUTHENTIK_DEFAULT_ROLE = "docente_aula"
+        if self.AUTHENTIK_DEFAULT_ROLE not in {"admin", "docente_aula", "docente", "opositor", "centro"}:
             raise ValueError("AUTHENTIK_DEFAULT_ROLE must be a valid UserRole value")
         if not self.AUTHENTIK_REDIRECT_PATH.startswith("/"):
             raise ValueError("AUTHENTIK_REDIRECT_PATH must start with /")
