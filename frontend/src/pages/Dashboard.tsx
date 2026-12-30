@@ -148,7 +148,7 @@ export default function Dashboard() {
                         </div>
                         <div>
                             <dt>Currículo</dt>
-                            <dd>LOMLOE · 17 territorios · Infantil, Primaria y Secundaria</dd>
+                            <dd>LOMLOE · 16 comunidades autónomas, Ceuta y Melilla · Primaria y Secundaria</dd>
                         </div>
                         <div>
                             <dt>Datos</dt>
