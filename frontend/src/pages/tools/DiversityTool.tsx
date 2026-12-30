@@ -76,17 +76,17 @@ export default function DiversityTool() {
                 </div>
 
                 <div className="space-y-2">
-                    <label className="lam-label" htmlFor="diversity-intervencion-realizada-opcional">Intervención Realizada (Opcional)</label>
+                    <label className="lam-label" htmlFor="diversity-intervencion-realizada-opcional">Intervención Realizada</label>
                     <textarea id="diversity-intervencion-realizada-opcional" className="lam-input h-24 resize-none"
-                        placeholder="¿Qué se ha hecho hasta ahora?"
-                        value={formData.intervencion_actual} onChange={e => setFormData({ ...formData, intervencion_actual: e.target.value })} />
+                        placeholder="¿Qué se ha hecho hasta ahora? Si todavía no se ha hecho nada, indícalo."
+                        value={formData.intervencion_actual} onChange={e => setFormData({ ...formData, intervencion_actual: e.target.value })} required />
                 </div>
 
                 <div className="space-y-2">
-                    <label className="lam-label" htmlFor="diversity-resultados-obtenidos-opcional">Resultados Obtenidos (Opcional)</label>
+                    <label className="lam-label" htmlFor="diversity-resultados-obtenidos-opcional">Resultados Obtenidos</label>
                     <textarea id="diversity-resultados-obtenidos-opcional" className="lam-input h-24 resize-none"
-                        placeholder="¿Qué ha funcionado y qué no?"
-                        value={formData.resultados} onChange={e => setFormData({ ...formData, resultados: e.target.value })} />
+                        placeholder="¿Qué ha funcionado y qué no? Si aún no hay resultados, indícalo."
+                        value={formData.resultados} onChange={e => setFormData({ ...formData, resultados: e.target.value })} required />
                 </div>
 
                 <button type="submit" disabled={loading} className="lam-btn lam-btn-block">

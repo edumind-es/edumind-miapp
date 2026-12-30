@@ -64,8 +64,17 @@ export default function SituationTool() {
     const [neaeCases, setNeaeCases] = useState<NEAECase[]>([]);
     const [contextualData, setContextualData] = useState<ContextualData>({});
 
+    // El backend exige criterios de evaluación y contenidos, y este formulario solo los recoge
+    // de «Currículo oficial»: se pide aquí en vez de dejar que falle la generación.
+    const faltaCurriculo = !matriz?.criterios?.length || !matriz?.saberes?.length;
+    const [avisoCurriculo, setAvisoCurriculo] = useState(false);
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (faltaCurriculo) {
+            setAvisoCurriculo(true);
+            return;
+        }
         await runGeneration((onChunk, options) =>
             generatorService.generateSituation({
                 ...formData,
@@ -101,6 +110,12 @@ export default function SituationTool() {
                 <EngineSelector currentEngine={engine} onSelect={setEngine} apiKey={apiKey} onApiKeyChange={setApiKey} />
 
                 <CurriculumMatrixSelector value={matriz} onChange={setMatriz} />
+                <p
+                    role={avisoCurriculo && faltaCurriculo ? "alert" : undefined}
+                    className={`-mt-4 text-[12px] leading-snug ${avisoCurriculo && faltaCurriculo ? "text-alert" : "text-ink-2"}`}
+                >
+                    Obligatorio: elige tu currículo y marca al menos un criterio de evaluación y un saber básico.
+                </p>
 
                 <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">

@@ -103,10 +103,10 @@ export default function SessionTool() {
                 </div>
 
                 <div className="space-y-2">
-                    <label className="lam-label" htmlFor="session-enfoque-metodologico-opcional">Enfoque Metodológico (Opcional)</label>
+                    <label className="lam-label" htmlFor="session-enfoque-metodologico-opcional">Enfoque Metodológico</label>
                     <textarea id="session-enfoque-metodologico-opcional" className="lam-input h-32 resize-none"
                         placeholder="Ej. Aprendizaje Cooperativo, Gamificación, Flipped Classroom..."
-                        value={formData.descripcion} onChange={e => setFormData({ ...formData, descripcion: e.target.value })} />
+                        value={formData.descripcion} onChange={e => setFormData({ ...formData, descripcion: e.target.value })} required />
                 </div>
 
                 <button type="submit" disabled={loading} className="lam-btn lam-btn-block">
