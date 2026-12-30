@@ -17,7 +17,7 @@
  */
 
 // Pie EDUmind-Lámina: filete superior de 2px, bloque de marca, enlaces legales en mono
-// y franja de los cinco mundos a sangre. Fórmula de autoría única: EDUmind® · Luis Vilela Acuña.
+// y franja de los cinco mundos a sangre. Fórmula de autoría única: EDUmind · Luis Vilela Acuña.
 
 import './EDUmindFooter.css';
 
@@ -136,12 +136,12 @@ export default function EDUmindFooter({
                 <div className="footer-grid">
                     <div>
                         <p className="footer-brand">
-                            EDUmind<sup>®</sup> · {author}
+                            EDUmind · {author}
                         </p>
                         <p className="footer-meta">
                             {appName}
                             {showVersion ? ` · ${versionBadge}` : ''}
-                            {' · OEPM M4319166 · '}
+                            {' · Gratuita, sin planes de pago · '}
                             {t.copyright.replace('{year}', year.toString())}
                         </p>
                         <p className="footer-meta">

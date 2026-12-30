@@ -2,6 +2,16 @@
 
 Aplicación educativa con asistente IA local para educación.
 
+## Gratuita y de código abierto
+
+- **Gratuita para todo el mundo.** No hay planes de pago, versión «pro», funciones bloqueadas ni modelo freemium, y no está previsto que los haya.
+- **Software libre.** Código publicado bajo AGPL-3.0-or-later o EUPL-1.2, a tu elección: puedes usarlo, estudiarlo, modificarlo y desplegarlo en tu propio servidor.
+- **Sin ánimo de lucro.** Proyecto personal de un maestro en activo. Sin publicidad, sin rastreadores y sin venta de datos.
+- **Por qué pide cuenta.** La cuenta es gratuita y solo sirve para guardar tus clases, planificaciones y recursos, y para proteger esos datos. El alumnado se gestiona con códigos, nunca con nombres.
+- **Roles.** Los roles de usuario (`docente`, `docente_aula`, `opositor`, `centro`, `admin`) solo ajustan qué herramientas se muestran según el perfil; ninguno corresponde a un nivel de pago.
+
+«EDUmind» es el nombre del proyecto. El uso del nombre y del logotipo se explica en [TRADEMARKS.md](TRADEMARKS.md); no limita en nada el uso del código.
+
 ## Tecnología
 - **Backend:** FastAPI + Python
 - **Frontend:** React + TypeScript
@@ -92,4 +102,4 @@ Operaciones complementarias:
 
 ## Licencia
 
-GNU GPL v3 - EDUmind / Los Mundos Edufis
+AGPL-3.0-or-later o EUPL-1.2, a tu elección (ver [LICENSE](LICENSE)) — EDUmind / Los Mundos Edufis

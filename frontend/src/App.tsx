@@ -114,7 +114,7 @@ function App() {
 
           <Suspense fallback={null}>
             <EDUmindFooter
-              appName="EDUmind® MiApp"
+              appName="EDUmind MiApp"
               version="1.0.0"
               versionStage="Beta"
               hideNavigation={true}

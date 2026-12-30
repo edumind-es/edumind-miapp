@@ -384,7 +384,7 @@ def build_index(raiz: Path) -> tuple[dict[str, Any], list[str]]:
         "version": INDEX_VERSION,
         "generado": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "fuente": str(raiz),
-        "licencia": "© Luis Vilela Acuña · EDUmind® · CC BY-SA 4.0",
+        "licencia": "© Luis Vilela Acuña · EDUmind · CC BY-SA 4.0",
         "perfiles": perfiles,
         "matrices": matrices,
     }
