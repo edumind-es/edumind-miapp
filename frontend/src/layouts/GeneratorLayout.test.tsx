@@ -86,6 +86,16 @@ describe("GeneratorLayout con vista previa propia", () => {
         expect(screen.getByText("Texto corregido")).toBeTruthy();
     });
 
+    it("sin salida real, el rótulo de espera se ve pero no se puede copiar ni exportar", () => {
+        renderLayout({ outputText: "", preview: <span>Esperando generación...</span> });
+
+        expect(screen.getByText("Esperando generación...")).toBeTruthy();
+        for (const name of ["Copiar", "PDF", "Word", "HTML", "TXT", "Contribuir"]) {
+            expect((screen.getByRole("button", { name }) as HTMLButtonElement).disabled).toBe(true);
+        }
+        expect(screen.queryByRole("button", { name: "Editar texto" })).toBeNull();
+    });
+
     it("sin keepOwnPreview sigue mostrando el texto formateado (resto de herramientas)", () => {
         renderLayout({ outputText: "## Título\nTexto" });
         expect(screen.queryByRole("table")).toBeNull();
