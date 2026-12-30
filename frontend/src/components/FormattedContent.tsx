@@ -160,7 +160,25 @@ function parseStructuredContent(content: string): StructuredValue | null {
     return null;
 }
 
+// Rótulos con tilde para las claves de los esquemas JSON del backend (prompt_registry.py y la
+// revisión curricular de generators.py). El resto se compone a partir de la propia clave.
+const KEY_LABELS: Record<string, string> = {
+    accion: "Acción",
+    analisis: "Análisis",
+    area: "Área",
+    articulo: "Artículo",
+    codigo_curricular: "Código curricular",
+    codigos_no_encontrados: "Códigos no encontrados",
+    proximos_pasos: "Próximos pasos",
+    puntuacion_global: "Puntuación global",
+    razon: "Razón",
+    requiere_revision_humana: "Requiere revisión humana",
+    _revision_curricular: "Revisión curricular",
+};
+
 function humanizeKey(key: string): string {
+    const label = KEY_LABELS[key.trim().toLowerCase()];
+    if (label) return label;
     return key
         .replace(/_/g, " ")
         .replace(/\s+/g, " ")
