@@ -53,6 +53,19 @@ def _codigos(valores: list[str] | None) -> set[str]:
     return {str(v).strip().upper() for v in (valores or []) if str(v).strip()}
 
 
+# Tokens con forma de código curricular, para cuando no hay matriz contra la que contrastar.
+# Sensible a mayúsculas a propósito: los códigos oficiales van en mayúsculas y así no se
+# confunden con versiones («v1.2») ni con palabras.
+_PATRON_CODIGO_SIN_MATRIZ = re.compile(
+    r"(?<![\w.])(?:"
+    r"(?:CE|OBJ)\d+(?:\.\d+){0,2}"  # CE1, CE1.1, OBJ4
+    r"|[A-Z]{1,6}\d+(?:\.\d+){1,2}"  # B2.3, CCL1.2
+    r"|[A-Z]{1,5}(?:\.[A-Z]{1,5})+(?:\.\d+)+"  # CC.LL.L.3.2
+    r"|[A-Z]{1,5}(?:\.\d+){2,}"  # B.1.1
+    r")(?!\w)"
+)
+
+
 class CurriculumMatrixService:
     """Acceso en memoria al índice de matrices curriculares."""
 
@@ -274,24 +287,31 @@ class CurriculumMatrixService:
         saberes: list[str] | None = None,
         max_chars: int = 7000,
     ) -> str:
-        """Texto plano con los elementos oficiales de la matriz (seleccionados o todos)."""
+        """Texto plano con los elementos oficiales de la matriz.
+
+        Sin nada marcado se ofrece la matriz entera. En cuanto el docente marca algo
+        (criterios, saberes o competencias) solo viaja lo marcado: una lista sin marcar
+        ya no arrastra todos sus elementos al prompt.
+        """
         matriz = cls.get_matriz(matriz_id)
         if not matriz:
             return ""
         sel_comp, sel_crit, sel_sab = _codigos(competencias), _codigos(criterios), _codigos(saberes)
+        hay_seleccion = bool(sel_comp or sel_crit or sel_sab)
 
         def filtrar(items: list[dict[str, Any]], seleccion: set[str]) -> list[dict[str, Any]]:
             if not seleccion:
-                return items
+                return [] if hay_seleccion else items
             return [i for i in items if (i.get("codigo") or "").upper() in seleccion]
 
-        comp = filtrar(matriz.get("competencias_especificas") or [], sel_comp)
+        todas_comp = matriz.get("competencias_especificas") or []
+        comp = filtrar(todas_comp, sel_comp)
         crit = filtrar(matriz.get("criterios") or [], sel_crit)
         sab = filtrar(matriz.get("saberes") or [], sel_sab)
-        # Si se seleccionaron criterios pero no competencias, se muestran solo las competencias enlazadas
+        # Con criterios marcados y sin competencias marcadas, se añaden las competencias que enlazan esos criterios
         if sel_crit and not sel_comp:
             enlazadas = {e.upper() for c in crit for e in (c.get("enlaces") or [])}
-            comp = [c for c in comp if (c.get("codigo") or "").upper() in enlazadas] or comp
+            comp = [c for c in todas_comp if (c.get("codigo") or "").upper() in enlazadas]
         bloques = {b["codigo"]: b["titulo"] for b in matriz.get("bloques") or []}
 
         lineas = [
@@ -373,6 +393,62 @@ class CurriculumMatrixService:
 
 
     @classmethod
+    def _codigos_y_prefijos(cls, matriz_id: str) -> tuple[set[str], set[str]]:
+        """Códigos de la matriz y sus familias de prefijo (CE, B, OBJ...). Vacíos si no hay matriz."""
+        matriz = cls.get_matriz(matriz_id) if matriz_id else None
+        conocidos: set[str] = set()
+        for clave in ("competencias_especificas", "criterios", "saberes"):
+            for item in (matriz or {}).get(clave) or []:
+                codigo = (item.get("codigo") or "").strip().upper()
+                if codigo:
+                    conocidos.add(codigo)
+        prefijos = {m.group(0) for m in (re.match(r"[A-Z]+", c) for c in conocidos) if m}
+        return conocidos, prefijos
+
+    @classmethod
+    def can_contrast_codes(cls, matriz_id: str | None) -> bool:
+        """True si hay una matriz cargada con códigos contra los que contrastar una salida."""
+        return bool(matriz_id) and bool(cls._codigos_y_prefijos(str(matriz_id))[1])
+
+    @staticmethod
+    def find_uncontrasted_codes(text: str) -> list[str]:
+        """Códigos con forma curricular que cita un texto cuando no hay matriz que los respalde.
+
+        Sin currículo elegido ningún código puede darse por bueno: se devuelven todos los
+        tokens con forma de código (CE1.1, B2.3, OBJ4, CC.LL.L.3.2...) y, en salidas JSON,
+        lo que venga en cualquier clave "codigo_curricular" aunque no tenga esa forma.
+        """
+        if not text:
+            return []
+        encontrados: list[str] = []
+
+        def anotar(codigo: str) -> None:
+            if codigo and codigo not in encontrados:
+                encontrados.append(codigo)
+
+        for m in _PATRON_CODIGO_SIN_MATRIZ.finditer(text):
+            anotar(m.group(0))
+
+        def recorrer(valor: Any) -> None:
+            if isinstance(valor, dict):
+                for clave, hijo in valor.items():
+                    if clave == "codigo_curricular" and isinstance(hijo, str):
+                        # Si el patrón ya sacó códigos de este campo, no se repite el campo entero
+                        if hijo.strip() and not _PATRON_CODIGO_SIN_MATRIZ.search(hijo):
+                            anotar(hijo.strip()[:60])
+                    else:
+                        recorrer(hijo)
+            elif isinstance(valor, list):
+                for hijo in valor:
+                    recorrer(hijo)
+
+        try:
+            recorrer(json.loads(text))
+        except ValueError:
+            pass  # texto plano: basta con el patrón
+        return encontrados
+
+    @classmethod
     def validate_cited_codes(cls, matriz_id: str, text: str) -> dict[str, list[str]]:
         """Comprueba que los códigos curriculares que cita un texto existen en la matriz.
 
@@ -380,16 +456,9 @@ class CurriculumMatrixService:
         códigos de la matriz (p. ej. CE1.1, B2.3, OBJ4). Devuelve los citados que sí
         existen y los que no (posibles invenciones del modelo).
         """
-        matriz = cls.get_matriz(matriz_id)
-        if not matriz or not text:
+        conocidos, prefijos = cls._codigos_y_prefijos(matriz_id)
+        if not text:
             return {"citados": [], "desconocidos": []}
-        conocidos: set[str] = set()
-        for clave in ("competencias_especificas", "criterios", "saberes"):
-            for item in matriz.get(clave) or []:
-                codigo = (item.get("codigo") or "").strip().upper()
-                if codigo:
-                    conocidos.add(codigo)
-        prefijos = {re.match(r"[A-Z]+", c).group(0) for c in conocidos if re.match(r"[A-Z]+", c)}
         if not prefijos:
             return {"citados": [], "desconocidos": []}
         patron = re.compile(r"\b(" + "|".join(sorted(prefijos, key=len, reverse=True)) + r")\d+(?:\.\d+){0,2}\b")

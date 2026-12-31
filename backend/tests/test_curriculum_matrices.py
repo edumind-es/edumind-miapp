@@ -220,3 +220,27 @@ def test_generadores_inyectan_marco_curricular():
 
     # Sin referencia, el payload se devuelve intacto
     assert CurriculumMatrixService.enrich_generator_payload({"curso": "5º"}) == {"curso": "5º"}
+
+
+def test_contexto_solo_lleva_lo_marcado():
+    """Con criterios marcados y ningún saber, el marco no arrastra todos los saberes (y al revés)."""
+    matriz_id = "galicia/primaria/lengua-castellana-y-literatura/6o"
+    if not CurriculumMatrixService.get_matriz(matriz_id):
+        pytest.skip("matriz no disponible en el índice")
+
+    solo_criterios = CurriculumMatrixService.build_prompt_context(matriz_id, criterios=["CE1.1", "CE1.2"])
+    assert "CE1.1" in solo_criterios and "CE1.2" in solo_criterios
+    assert "Saberes básicos:" not in solo_criterios
+    assert "CE1.3" not in solo_criterios
+    assert "Competencias específicas:" in solo_criterios and "OBJ1" in solo_criterios  # la competencia enlazada
+    assert "OBJ2" not in solo_criterios
+    assert len(solo_criterios) < 2000
+
+    solo_saberes = CurriculumMatrixService.build_prompt_context(matriz_id, saberes=["B1.1"])
+    assert "B1.1" in solo_saberes
+    assert "Criterios de evaluación:" not in solo_saberes and "Competencias específicas:" not in solo_saberes
+
+    # Sin nada marcado se sigue ofreciendo la matriz entera (recortada al tope)
+    entera = CurriculumMatrixService.build_prompt_context(matriz_id)
+    assert "Criterios de evaluación:" in entera and "Competencias específicas:" in entera
+    assert len(entera) > 3 * len(solo_criterios)

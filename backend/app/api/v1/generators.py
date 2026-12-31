@@ -561,18 +561,54 @@ async def _repair_structured_output(
 
 
 def _curriculum_review(prompt_bundle: PromptBundle, text: str) -> Optional[dict[str, Any]]:
-    """Si la generación partía de una matriz oficial, comprueba los códigos citados en la salida."""
+    """Revisa los códigos curriculares que cita la salida.
+
+    Con matriz oficial elegida se contrastan contra ella. Sin currículo elegido (o si la
+    matriz no trae códigos con los que comparar) no hay nada contra lo que contrastar:
+    cualquier código que aparezca queda marcado como no contrastado.
+    """
     matriz_id = (prompt_bundle.sanitized_payload or {}).get("matriz_id")
     if not isinstance(matriz_id, str) or not matriz_id:
+        matriz_id = None
+    if CurriculumMatrixService.can_contrast_codes(matriz_id):
+        resultado = CurriculumMatrixService.validate_cited_codes(matriz_id, text)
+        if not resultado["desconocidos"]:
+            return None
+        return {
+            "matriz": matriz_id,
+            "codigos_no_encontrados": resultado["desconocidos"],
+            "aviso": "La salida cita códigos que no existen en la matriz oficial seleccionada. Revísala antes de usarla.",
+        }
+
+    sin_contrastar = CurriculumMatrixService.find_uncontrasted_codes(text)
+    if not sin_contrastar:
         return None
-    resultado = CurriculumMatrixService.validate_cited_codes(matriz_id, text)
-    if not resultado["desconocidos"]:
-        return None
+    motivo = (
+        "La matriz elegida no trae códigos con los que comparar: los códigos no están contrastados."
+        if matriz_id
+        else "No se ha elegido currículo: los códigos no están contrastados."
+    )
     return {
-        "matriz": matriz_id,
-        "codigos_no_encontrados": resultado["desconocidos"],
-        "aviso": "La salida cita códigos que no existen en la matriz oficial seleccionada. Revísala antes de usarla.",
+        "contrastado": False,
+        "motivo": motivo,
+        "codigos_no_contrastados": sin_contrastar,
+        "aviso": "Pueden ser inventados. Revísalos, o elige el currículo oficial y vuelve a generar.",
     }
+
+
+def _curriculum_review_text_notice(revision: dict[str, Any]) -> str:
+    """Línea de aviso que se añade al final de las salidas en texto plano."""
+    if revision.get("contrastado") is False:
+        return (
+            f"\n\n[Revisión curricular]: {revision['motivo']} "
+            f"Códigos sin contrastar: {', '.join(revision['codigos_no_contrastados'])}. "
+            "Revísalos antes de usar el documento.\n"
+        )
+    return (
+        "\n\n[Revisión curricular]: códigos citados que no existen en la matriz "
+        f"{revision['matriz']}: {', '.join(revision['codigos_no_encontrados'])}. "
+        "Revísalos antes de usar el documento.\n"
+    )
 
 
 async def _stream_generator(
@@ -655,6 +691,9 @@ async def _stream_generator(
                         documento = json.loads(full_response)
                         if isinstance(documento, dict):
                             documento["_revision_curricular"] = revision
+                            if revision.get("contrastado") is False:
+                                # Sin currículo contra el que contrastar, la salida no puede darse por revisada
+                                documento["requiere_revision_humana"] = True
                             full_response = json.dumps(documento, ensure_ascii=False)
                     yield full_response
                 except Exception:
@@ -686,11 +725,7 @@ async def _stream_generator(
             if has_substantive_output and not stripped_response.lower().startswith("error:"):
                 revision = _curriculum_review(prompt_bundle, full_response)
                 if revision:
-                    aviso = (
-                        "\n\n[Revisión curricular]: códigos citados que no existen en la matriz "
-                        f"{revision['matriz']}: {', '.join(revision['codigos_no_encontrados'])}. "
-                        "Revísalos antes de usar el documento.\n"
-                    )
+                    aviso = _curriculum_review_text_notice(revision)
                     yield aviso
                     full_response += aviso
             if not has_substantive_output:

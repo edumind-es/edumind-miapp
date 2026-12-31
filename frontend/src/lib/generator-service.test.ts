@@ -38,4 +38,17 @@ describe("envío al servidor", () => {
         expect(output).toBe("Texto generado");
         expect(fetchMock).toHaveBeenCalledTimes(1);
     });
+
+    it("un 413 muestra el motivo del servidor y no salta al modelo local", async () => {
+        acknowledgeEngine("edumind");
+        const detalle = "El texto que se envía a la IA es demasiado largo para usarla sin cuenta: 9095 caracteres y el límite es 8000.";
+        fetchMock.mockResolvedValueOnce(
+            new Response(JSON.stringify({ detail: detalle }), { status: 413, headers: { "X-EDUMIND-FALLBACK": "webgpu,byok" } })
+        );
+        const trozos: string[] = [];
+        await expect(
+            generatorService.generateRubrics({ provider: "edumind" }, (chunk) => { trozos.push(chunk); })
+        ).rejects.toThrow("demasiado largo para usarla sin cuenta");
+        expect(trozos).toEqual([]); // ni aviso de fallback ni intento de WebGPU
+    });
 });

@@ -71,7 +71,13 @@ def build_marco_curricular_block(data: Dict[str, Any]) -> str:
     """Bloque con los elementos oficiales de la matriz curricular seleccionada (si la hay)."""
     marco = data.get("marco_curricular")
     if not marco:
-        return ""
+        # Sin currículo elegido el modelo tiende a inventar códigos con apariencia oficial
+        return (
+            "\n\nSIN MARCO CURRICULAR OFICIAL: no se ha elegido currículo. No cites ni inventes códigos "
+            "oficiales de competencias, criterios de evaluación o saberes (del tipo CE1.1 o B2.3); "
+            "describe esos elementos con palabras. Solo puedes conservar, tal cual, los códigos que "
+            "vengan en los datos recibidos.\n"
+        )
     return f"\n\n{marco}\n"
 
 def build_planning_prompt(data: Dict[str, Any]) -> str:

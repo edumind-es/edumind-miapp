@@ -422,8 +422,9 @@ class AdmissionControlService:
                 reason="payload_too_large",
                 status_code=413,
                 message=(
-                    f"Petición demasiado grande para modo anónimo ({input_chars} chars). "
-                    f"Límite actual: {max_input}."
+                    f"El texto que se envía a la IA es demasiado largo para usarla sin cuenta: {input_chars} caracteres "
+                    f"y el límite es {max_input}. Acorta lo que has escrito o marca menos criterios y saberes del "
+                    "currículo (si eliges una matriz y no marcas nada, se envía entera), o inicia sesión."
                 ),
                 challenge_required=challenge_required,
             )

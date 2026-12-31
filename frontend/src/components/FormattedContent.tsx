@@ -169,6 +169,7 @@ const KEY_LABELS: Record<string, string> = {
     articulo: "Artículo",
     codigo_curricular: "Código curricular",
     codigos_no_encontrados: "Códigos no encontrados",
+    codigos_no_contrastados: "Códigos no contrastados",
     proximos_pasos: "Próximos pasos",
     puntuacion_global: "Puntuación global",
     razon: "Razón",

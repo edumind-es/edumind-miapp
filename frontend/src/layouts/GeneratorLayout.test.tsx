@@ -101,4 +101,22 @@ describe("GeneratorLayout con vista previa propia", () => {
         expect(screen.queryByRole("table")).toBeNull();
         expect(screen.getByText("Título")).toBeTruthy();
     });
+
+    it("avisa de que los códigos no están contrastados cuando no se eligió currículo", () => {
+        const sinCurriculo = JSON.stringify({
+            ...JSON.parse(RUBRICA_JSON),
+            _revision_curricular: {
+                contrastado: false,
+                motivo: "No se ha elegido currículo: los códigos no están contrastados.",
+                codigos_no_contrastados: ["CC.LL.L.3.2"],
+            },
+        });
+        renderLayout({ outputText: TEXTO_PLANO, keepOwnPreview: true, reviewSource: sinCurriculo });
+
+        const aviso = screen.getByText(/No se ha elegido currículo: los códigos no están contrastados\./);
+        expect(aviso.textContent).toContain("Revisión humana necesaria");
+        expect(aviso.textContent).toContain("CC.LL.L.3.2");
+        // Un solo aviso: el genérico del modelo no se repite
+        expect(screen.queryByText(/El modelo ha marcado esta salida/)).toBeNull();
+    });
 });
