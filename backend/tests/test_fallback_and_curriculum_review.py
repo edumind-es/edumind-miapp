@@ -166,3 +166,136 @@ def test_error_en_mitad_del_texto_no_se_reintenta(monkeypatch):
 
 def test_proveedor_con_clave_del_usuario_no_se_reintenta(monkeypatch):
     assert _recoger("chatgpt", [["Error: cuota"]], monkeypatch)[2] == 1
+
+
+# --- Sin currículo elegido los códigos no se pueden contrastar -----------------------------
+
+RUBRICA_FORM = {"nombre": "Debate", "area": "Lengua", "descripcion": "Debate en clase sobre el reciclaje", "criterios": 1}
+
+
+def _rubrica_json(codigo: str | None) -> str:
+    import json
+
+    criterio: dict = {"criterio": "Argumenta con claridad", "descriptores": ["a", "b", "c", "d"]}
+    if codigo:
+        criterio["codigo_curricular"] = codigo
+    return json.dumps(
+        {
+            "titulo": "Debate",
+            "niveles": ["Insuficiente", "Suficiente", "Notable", "Sobresaliente"],
+            "criterios": [criterio],
+            "requiere_revision_humana": False,
+        },
+        ensure_ascii=False,
+    )
+
+
+def _sin_cola(monkeypatch) -> None:
+    """Cada prueba crea un usuario: sin esto los huecos de la cola se agotan y afectan a otras pruebas."""
+    from app.core.queue_manager import QueueStatus
+
+    async def _reserve_slot(*_args, **_kwargs):
+        return QueueStatus(is_active=True, position=0, estimated_wait_seconds=0, message="Connected", backend="memory")
+
+    monkeypatch.setattr("app.api.v1.generators.queue_manager.reserve_slot", _reserve_slot)
+
+
+def _generar_rubrica(client, api_v1_prefix, monkeypatch, salida: str, extra: dict | None = None) -> dict:
+    _sin_cola(monkeypatch)
+    monkeypatch.setattr(generators_module.AIService, "stream_chat", staticmethod(_falso_stream({"edumind": [salida]}, [])))
+    resp = client.post(
+        f"{api_v1_prefix}/generators/rubrics",
+        json={**RUBRICA_FORM, "provider": "edumind", **(extra or {})},
+        headers=_usuario(),
+    )
+    assert resp.status_code == 200, resp.text
+    return resp.json()
+
+
+def test_find_uncontrasted_codes_reconoce_las_formas_de_codigo():
+    texto = "Criterios CE1.1, CC.LL.L.3.2 y OBJ4; saberes B2.3 y B.1.1. La versión v1.2 del 3.5 % en el nivel B2 no cuenta."
+    assert CurriculumMatrixService.find_uncontrasted_codes(texto) == ["CE1.1", "CC.LL.L.3.2", "OBJ4", "B2.3", "B.1.1"]
+    assert CurriculumMatrixService.find_uncontrasted_codes("Texto sin códigos, con 2.5 puntos.") == []
+
+
+def test_sin_curriculo_los_codigos_de_la_rubrica_exigen_revision_humana(client, api_v1_prefix, monkeypatch):
+    doc = _generar_rubrica(client, api_v1_prefix, monkeypatch, _rubrica_json("CC.LL.L.3.2"))
+    assert doc["requiere_revision_humana"] is True
+    revision = doc["_revision_curricular"]
+    assert revision["contrastado"] is False
+    assert revision["codigos_no_contrastados"] == ["CC.LL.L.3.2"]
+    assert "No se ha elegido currículo" in revision["motivo"]
+
+
+def test_sin_curriculo_un_codigo_sin_forma_reconocible_tambien_se_marca(client, api_v1_prefix, monkeypatch):
+    doc = _generar_rubrica(client, api_v1_prefix, monkeypatch, _rubrica_json("Criterio 3 del área"))
+    assert doc["requiere_revision_humana"] is True
+    assert doc["_revision_curricular"]["codigos_no_contrastados"] == ["Criterio 3 del área"]
+
+
+def test_sin_curriculo_y_sin_codigos_la_salida_no_se_toca(client, api_v1_prefix, monkeypatch):
+    doc = _generar_rubrica(client, api_v1_prefix, monkeypatch, _rubrica_json(None))
+    assert doc["requiere_revision_humana"] is False
+    assert "_revision_curricular" not in doc
+
+
+def test_matriz_que_no_existe_cuenta_como_sin_curriculo(client, api_v1_prefix, monkeypatch):
+    doc = _generar_rubrica(
+        client, api_v1_prefix, monkeypatch, _rubrica_json("CE1.1"), {"matriz_curricular": {"id": "no/existe/esta/matriz"}}
+    )
+    assert doc["requiere_revision_humana"] is True
+    assert doc["_revision_curricular"]["codigos_no_contrastados"] == ["CE1.1"]
+
+
+def test_con_curriculo_y_codigos_validos_sigue_sin_aviso(client, api_v1_prefix, monkeypatch):
+    if not CurriculumMatrixService.get_matriz(MATRIZ):
+        pytest.skip("matriz no disponible en el índice")
+    doc = _generar_rubrica(
+        client, api_v1_prefix, monkeypatch, _rubrica_json("CE1.1"), {"matriz_curricular": {"id": MATRIZ, "criterios": ["CE1.1"]}}
+    )
+    assert doc["requiere_revision_humana"] is False
+    assert "_revision_curricular" not in doc
+
+
+def test_con_curriculo_y_codigo_inventado_se_detecta_como_antes(client, api_v1_prefix, monkeypatch):
+    if not CurriculumMatrixService.get_matriz(MATRIZ):
+        pytest.skip("matriz no disponible en el índice")
+    doc = _generar_rubrica(
+        client, api_v1_prefix, monkeypatch, _rubrica_json("CE8.7"), {"matriz_curricular": {"id": MATRIZ, "criterios": ["CE1.1"]}}
+    )
+    revision = doc["_revision_curricular"]
+    assert revision["matriz"] == MATRIZ
+    assert revision["codigos_no_encontrados"] == ["CE8.7"]
+    assert "codigos_no_contrastados" not in revision
+    assert doc["requiere_revision_humana"] is False  # comportamiento anterior: no se fuerza
+
+
+def test_sin_curriculo_el_texto_plano_lleva_la_linea_de_aviso(client, api_v1_prefix, monkeypatch):
+    _sin_cola(monkeypatch)
+    monkeypatch.setattr(
+        generators_module.AIService,
+        "stream_chat",
+        staticmethod(_falso_stream({"edumind": ["Trabajamos CE1.1 y también CE8.7 en la sesión."]}, [])),
+    )
+    resp = client.post(
+        f"{api_v1_prefix}/generators/session",
+        json={"tema": "Saltos", "curso": "5º Primaria", "descripcion": "Sesión de saltos con combas", "provider": "edumind"},
+        headers=_usuario(),
+    )
+    assert resp.status_code == 200, resp.text
+    assert "[Revisión curricular]: No se ha elegido currículo: los códigos no están contrastados." in resp.text
+    assert "Códigos sin contrastar: CE1.1, CE8.7. Revísalos" in resp.text
+
+
+def test_el_prompt_sin_curriculo_pide_no_citar_codigos():
+    from app.core.prompt_registry import get_generator_prompt
+
+    sin = get_generator_prompt("rubrics", dict(RUBRICA_FORM)).prompt_text
+    assert "SIN MARCO CURRICULAR OFICIAL" in sin and "No cites ni inventes códigos" in sin
+    if not CurriculumMatrixService.get_matriz(MATRIZ):
+        pytest.skip("matriz no disponible en el índice")
+    con = get_generator_prompt(
+        "rubrics",
+        CurriculumMatrixService.enrich_generator_payload({**RUBRICA_FORM, "matriz_curricular": {"id": MATRIZ, "criterios": ["CE1.1"]}}),
+    ).prompt_text
+    assert "SIN MARCO CURRICULAR OFICIAL" not in con and "MARCO CURRICULAR OFICIAL" in con

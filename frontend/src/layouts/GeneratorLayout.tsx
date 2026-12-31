@@ -330,7 +330,15 @@ export function GeneratorLayout({
                                 onClose={() => setNotice(null)}
                             />
                         ) : null}
-                        {reviewFlags.humanReview ? (
+                        {reviewFlags.uncontrastedCurriculumCodes?.length ? (
+                            <NoticeBanner
+                                variant="warning"
+                                className="mb-5"
+                                message={`Revisión humana necesaria. ${
+                                    reviewFlags.uncontrastedReason ?? "Los códigos curriculares no están contrastados."
+                                } Códigos que cita la salida: ${reviewFlags.uncontrastedCurriculumCodes.join(", ")}. Pueden ser inventados: revísalos, o elige el currículo oficial y vuelve a generar.`}
+                            />
+                        ) : reviewFlags.humanReview ? (
                             <NoticeBanner
                                 variant="warning"
                                 className="mb-5"

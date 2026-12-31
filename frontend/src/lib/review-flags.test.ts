@@ -16,6 +16,31 @@ describe("detectReviewFlags", () => {
         expect(flags.humanReview).toBe(false);
         expect(flags.unknownCurriculumCodes).toEqual(["CE8.7", "B7.4"]);
     });
+    it("lee los códigos sin contrastar cuando no se eligió currículo (JSON)", () => {
+        const flags = detectReviewFlags(
+            JSON.stringify({
+                titulo: "x",
+                requiere_revision_humana: true,
+                _revision_curricular: {
+                    contrastado: false,
+                    motivo: "No se ha elegido currículo: los códigos no están contrastados.",
+                    codigos_no_contrastados: ["CC.LL.L.3.2"],
+                },
+            })
+        );
+        expect(flags.humanReview).toBe(true);
+        expect(flags.unknownCurriculumCodes).toEqual([]);
+        expect(flags.uncontrastedCurriculumCodes).toEqual(["CC.LL.L.3.2"]);
+        expect(flags.uncontrastedReason).toBe("No se ha elegido currículo: los códigos no están contrastados.");
+    });
+    it("lee los códigos sin contrastar en texto plano", () => {
+        const flags = detectReviewFlags(
+            "Sesión...\n\n[Revisión curricular]: No se ha elegido currículo: los códigos no están contrastados. Códigos sin contrastar: CE1.1, CE8.7. Revísalos antes de usar el documento.\n"
+        );
+        expect(flags.unknownCurriculumCodes).toEqual([]);
+        expect(flags.uncontrastedCurriculumCodes).toEqual(["CE1.1", "CE8.7"]);
+        expect(flags.uncontrastedReason).toBe("No se ha elegido currículo: los códigos no están contrastados.");
+    });
     it("no marca nada en una salida limpia", () => {
         expect(detectReviewFlags("Todo correcto con CE1.1")).toEqual({ humanReview: false, unknownCurriculumCodes: [] });
     });

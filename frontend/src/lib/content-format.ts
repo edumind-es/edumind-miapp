@@ -56,6 +56,10 @@ export interface ReviewFlags {
     humanReview: boolean;
     /** Códigos curriculares citados que no existen en la matriz oficial elegida. */
     unknownCurriculumCodes: string[];
+    /** Códigos citados sin currículo contra el que contrastarlos (solo si los hay). */
+    uncontrastedCurriculumCodes?: string[];
+    /** Motivo que da el servidor para no haber podido contrastarlos. */
+    uncontrastedReason?: string;
 }
 
 // Avisos que el docente debe ver antes de usar una salida: revisión humana (campo de los
@@ -70,11 +74,19 @@ export function detectReviewFlags(raw: string): ReviewFlags {
         if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
             const record = parsed as Record<string, unknown>;
             flags.humanReview = record.requiere_revision_humana === true;
-            const revision = record._revision_curricular as { codigos_no_encontrados?: unknown } | undefined;
+            const revision = record._revision_curricular as
+                | { codigos_no_encontrados?: unknown; codigos_no_contrastados?: unknown; motivo?: unknown }
+                | undefined;
             if (Array.isArray(revision?.codigos_no_encontrados)) {
                 flags.unknownCurriculumCodes = revision.codigos_no_encontrados.filter(
                     (c): c is string => typeof c === "string"
                 );
+            }
+            if (Array.isArray(revision?.codigos_no_contrastados) && revision.codigos_no_contrastados.length) {
+                flags.uncontrastedCurriculumCodes = revision.codigos_no_contrastados.filter(
+                    (c): c is string => typeof c === "string"
+                );
+                if (typeof revision.motivo === "string") flags.uncontrastedReason = revision.motivo;
             }
             return flags;
         }
@@ -86,6 +98,14 @@ export function detectReviewFlags(raw: string): ReviewFlags {
     const match = text.match(/\[Revisión curricular\][^\n]*?matriz\s+\S+:\s*(.+?)\.\s*Rev[ií]salos/);
     if (match) {
         flags.unknownCurriculumCodes = match[1].split(",").map((c) => c.trim()).filter(Boolean);
+    }
+    // Sin currículo elegido: «[Revisión curricular]: <motivo> Códigos sin contrastar: A, B. Revísalos…»
+    const sinContrastar = text.match(
+        /\[Revisión curricular\]:\s*([^\n]*?)\s*Códigos sin contrastar:\s*(.+?)\.\s*Rev[ií]salos/
+    );
+    if (sinContrastar) {
+        flags.uncontrastedCurriculumCodes = sinContrastar[2].split(",").map((c) => c.trim()).filter(Boolean);
+        if (sinContrastar[1]) flags.uncontrastedReason = sinContrastar[1];
     }
     return flags;
 }
