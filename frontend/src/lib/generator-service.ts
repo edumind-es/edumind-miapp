@@ -143,7 +143,9 @@ async function streamOrLocal(
         const msg = await response.text();
         const errorMessage = msg || `La generación falló (HTTP ${response.status}).`;
         const serverFallbackHint = (response.headers.get("X-EDUMIND-FALLBACK") || "").toLowerCase();
+        // 413: el texto es demasiado largo. Pasar al modelo local no lo arregla y esconde el motivo: se muestra.
         if (
+            response.status !== 413 &&
             normalizedProvider === "edumind" &&
             (serverFallbackHint.includes("webgpu") || response.status === 503)
         ) {

@@ -24,6 +24,14 @@ from app.services.curriculum_matrix_service import CurriculumMatrixService
 MATRIZ = "galicia/primaria/educacion-fisica/5o"
 
 
+@pytest.fixture(autouse=True)
+def _limitador_limpio():
+    """El límite por minuto de cada generador es por IP y todas las pruebas comparten la del cliente de pruebas."""
+    from app.core.rate_limit import limiter
+
+    limiter.reset()
+
+
 def _usuario() -> dict:
     tag = uuid4().hex[:8]
     with Session(engine) as session:
@@ -299,3 +307,52 @@ def test_el_prompt_sin_curriculo_pide_no_citar_codigos():
         CurriculumMatrixService.enrich_generator_payload({**RUBRICA_FORM, "matriz_curricular": {"id": MATRIZ, "criterios": ["CE1.1"]}}),
     ).prompt_text
     assert "SIN MARCO CURRICULAR OFICIAL" not in con and "MARCO CURRICULAR OFICIAL" in con
+
+
+# --- Uso sin cuenta: el marco curricular no debe disparar el límite de tamaño ---------------
+
+MATRIZ_LENGUA = "galicia/primaria/lengua-castellana-y-literatura/6o"
+
+
+def _anonimo_sin_cuota(monkeypatch) -> None:
+    """Deja fuera el cupo por ventana (lo comparten todas las pruebas); el límite de tamaño sigue activo."""
+    from app.services.admission_control_service import admission_control
+
+    _sin_cola(monkeypatch)
+    monkeypatch.setattr(admission_control, "_check_anonymous_limits", lambda **_kwargs: (True, None, 0))
+
+
+def test_sin_cuenta_rubrica_con_criterios_y_sin_saberes_no_da_413(client, api_v1_prefix, monkeypatch):
+    if not CurriculumMatrixService.get_matriz(MATRIZ_LENGUA):
+        pytest.skip("matriz no disponible en el índice")
+    _anonimo_sin_cuota(monkeypatch)
+    recibido: dict = {}
+
+    async def _stream_chat(provider, messages, api_key, model=None, generator_type=None, json_mode=False):
+        recibido["prompt"] = messages[-1]["content"]
+        yield _rubrica_json("CE1.1")
+
+    monkeypatch.setattr(generators_module.AIService, "stream_chat", staticmethod(_stream_chat))
+    resp = client.post(
+        f"{api_v1_prefix}/generators/rubrics",
+        json={**RUBRICA_FORM, "provider": "edumind", "matriz_curricular": {"id": MATRIZ_LENGUA, "criterios": ["CE1.1", "CE1.2"], "saberes": []}},
+    )
+    assert resp.status_code == 200, resp.text
+    assert len(recibido["prompt"]) < config.settings.ADMISSION_ANON_MAX_INPUT_CHARS
+    assert "CE1.1" in recibido["prompt"] and "Saberes básicos:" not in recibido["prompt"]
+
+
+def test_sin_cuenta_el_limite_sigue_y_el_mensaje_lo_explica(client, api_v1_prefix, monkeypatch):
+    _anonimo_sin_cuota(monkeypatch)
+    llamadas: list[str] = []
+    monkeypatch.setattr(generators_module.AIService, "stream_chat", staticmethod(_falso_stream({"edumind": [_rubrica_json(None)]}, llamadas)))
+    resp = client.post(
+        f"{api_v1_prefix}/generators/rubrics",
+        json={**RUBRICA_FORM, "descripcion": "Debate. " * 1500, "provider": "edumind"},
+    )
+    assert resp.status_code == 413
+    detalle = resp.json()["detail"]
+    assert "demasiado largo para usarla sin cuenta" in detalle
+    assert f"el límite es {config.settings.ADMISSION_ANON_MAX_INPUT_CHARS}" in detalle
+    assert "inicia sesión" in detalle
+    assert llamadas == []  # no se llega a llamar al motor

@@ -287,24 +287,31 @@ class CurriculumMatrixService:
         saberes: list[str] | None = None,
         max_chars: int = 7000,
     ) -> str:
-        """Texto plano con los elementos oficiales de la matriz (seleccionados o todos)."""
+        """Texto plano con los elementos oficiales de la matriz.
+
+        Sin nada marcado se ofrece la matriz entera. En cuanto el docente marca algo
+        (criterios, saberes o competencias) solo viaja lo marcado: una lista sin marcar
+        ya no arrastra todos sus elementos al prompt.
+        """
         matriz = cls.get_matriz(matriz_id)
         if not matriz:
             return ""
         sel_comp, sel_crit, sel_sab = _codigos(competencias), _codigos(criterios), _codigos(saberes)
+        hay_seleccion = bool(sel_comp or sel_crit or sel_sab)
 
         def filtrar(items: list[dict[str, Any]], seleccion: set[str]) -> list[dict[str, Any]]:
             if not seleccion:
-                return items
+                return [] if hay_seleccion else items
             return [i for i in items if (i.get("codigo") or "").upper() in seleccion]
 
-        comp = filtrar(matriz.get("competencias_especificas") or [], sel_comp)
+        todas_comp = matriz.get("competencias_especificas") or []
+        comp = filtrar(todas_comp, sel_comp)
         crit = filtrar(matriz.get("criterios") or [], sel_crit)
         sab = filtrar(matriz.get("saberes") or [], sel_sab)
-        # Si se seleccionaron criterios pero no competencias, se muestran solo las competencias enlazadas
+        # Con criterios marcados y sin competencias marcadas, se añaden las competencias que enlazan esos criterios
         if sel_crit and not sel_comp:
             enlazadas = {e.upper() for c in crit for e in (c.get("enlaces") or [])}
-            comp = [c for c in comp if (c.get("codigo") or "").upper() in enlazadas] or comp
+            comp = [c for c in todas_comp if (c.get("codigo") or "").upper() in enlazadas]
         bloques = {b["codigo"]: b["titulo"] for b in matriz.get("bloques") or []}
 
         lineas = [
