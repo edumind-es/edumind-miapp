@@ -30,9 +30,9 @@ import {
     cleanGeneratedText,
     describeCodeOrigin,
     detectReviewFlags,
-    isJsonDocument,
     removeReviewNote,
 } from "@/lib/content-format";
+import { structuredContentToText } from "@/lib/structured-content";
 
 interface GeneratorLayoutProps {
     title: string;
@@ -130,7 +130,10 @@ export function GeneratorLayout({
     const cleanedPreviewText = useMemo(() => cleanGeneratedText(previewText), [previewText]);
     // Los códigos por revisar viajan con el documento: línea final al copiar, editar y exportar.
     const reviewNote = useMemo(() => buildReviewNote(reviewSource ?? previewText), [reviewSource, previewText]);
-    const documentText = cleanedPreviewText && reviewNote ? `${cleanedPreviewText}\n\n${reviewNote}` : cleanedPreviewText;
+    // Una salida JSON se copia, edita y exporta como documento legible; si no se puede leer, tal cual.
+    const legibleText = useMemo(() => structuredContentToText(previewText), [previewText]);
+    const bodyText = legibleText ?? cleanedPreviewText;
+    const documentText = bodyText && reviewNote ? `${bodyText}\n\n${reviewNote}` : bodyText;
     const [editableOutput, setEditableOutput] = useState(documentText);
     // Marca si el docente ha cambiado el texto a mano (solo cuenta para keepOwnPreview).
     const [edited, setEdited] = useState(false);
@@ -160,10 +163,12 @@ export function GeneratorLayout({
         }
         return candidate;
     }, [documentText, editableOutput]);
-    // El texto sin la línea final: una salida JSON solo se puede leer y pintar así.
     const outputWithoutNote = removeReviewNote(effectiveOutput, reviewNote);
+    // Mientras el docente no cambie el contenido, la pantalla y «Contribuir» usan el JSON original.
+    const untouchedJson = legibleText !== null && outputWithoutNote === legibleText;
     // Avisos previos al uso: revisión humana (JSON) y códigos curriculares no encontrados.
-    const reviewFlags = useMemo(() => detectReviewFlags(reviewSource ?? outputWithoutNote), [reviewSource, outputWithoutNote]);
+    const flagsSource = reviewSource ?? (legibleText !== null ? previewText : outputWithoutNote);
+    const reviewFlags = useMemo(() => detectReviewFlags(flagsSource), [flagsSource]);
     // El preview propio solo vale mientras el texto no se haya editado a mano.
     const showOwnPreview = keepOwnPreview && !edited;
     const editorKey = `${previewText.length}-${previewText.slice(0, 64)}`;
@@ -199,8 +204,9 @@ export function GeneratorLayout({
             setNotice(null);
             const payload = {
                 instruction: `${title} (contribución voluntaria)`,
-                // Al dataset va el contenido, sin la línea de aviso que la app añade para el docente.
-                output: outputWithoutNote,
+                // Al dataset va el contenido, sin la línea de aviso que la app añade para el docente;
+                // si no lo ha editado, la salida original del generador (JSON incluido).
+                output: untouchedJson ? cleanedPreviewText : outputWithoutNote,
                 tool: window.location.pathname.replace(/^\/+/, "") || "generador",
                 provider: "unknown",
                 // El diálogo previo es el consentimiento: sin él el servidor rechaza la contribución.
@@ -411,7 +417,7 @@ export function GeneratorLayout({
                                     </div>
                                 ) : (
                                     <div className="flex-1 overflow-y-auto pr-1 lam-prose">
-                                        <FormattedContent content={isJsonDocument(outputWithoutNote) ? outputWithoutNote : effectiveOutput} />
+                                        <FormattedContent content={untouchedJson ? cleanedPreviewText : effectiveOutput} />
                                     </div>
                                 )}
                             </>

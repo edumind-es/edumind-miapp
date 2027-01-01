@@ -13,6 +13,8 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { authFetch } from "@/lib/auth-client";
 import { exportService } from "@/lib/export-service";
+import salidas from "@/lib/__fixtures__/salidas-estructuradas.json";
+import { structuredContentToText } from "@/lib/structured-content";
 import { GeneratorLayout } from "./GeneratorLayout";
 
 vi.mock("@/lib/auth-client", () => ({ authFetch: vi.fn() }));
@@ -175,22 +177,6 @@ describe("GeneratorLayout: los códigos por revisar viajan con el documento", ()
         expect(writeText).toHaveBeenLastCalledWith(TEXTO_PLANO);
     });
 
-    it("una salida que se queda en JSON lleva la línea al copiar y se sigue pintando por apartados", () => {
-        renderLayout({ outputText: CON_REVISION });
-        expect(screen.getByText("Revisión curricular")).toBeTruthy();
-        expect(screen.getByText(/Revisión humana necesaria/)).toBeTruthy();
-        pulsar("Copiar");
-        expect(writeText).toHaveBeenCalledWith(`${CON_REVISION}\n\n${NOTA}`);
-
-        // Editada sin tocar la línea, sigue pintándose por apartados
-        pulsar("Editar texto");
-        const area = screen.getByRole("textbox") as HTMLTextAreaElement;
-        fireEvent.change(area, { target: { value: area.value.replace("Debate", "Coloquio") } });
-        pulsar("Vista previa");
-        expect(screen.getByText("Coloquio")).toBeTruthy();
-        expect(screen.getByText("Revisión curricular")).toBeTruthy();
-    });
-
     it("el texto plano con su «[Revisión curricular]» no se duplica", () => {
         const texto = "Sesión\n\n[Revisión curricular]: No se ha elegido currículo: los códigos no están contrastados. Códigos sin contrastar: CE1.1. Revísalos antes de usar el documento.";
         renderLayout({ outputText: texto });
@@ -206,5 +192,76 @@ describe("GeneratorLayout: los códigos por revisar viajan con el documento", ()
         await waitFor(() => expect(authFetch).toHaveBeenCalledTimes(1));
         const cuerpo = JSON.parse(String(vi.mocked(authFetch).mock.calls[0][1]?.body));
         expect(cuerpo.output).toBe(TEXTO_PLANO);
+    });
+});
+
+describe("GeneratorLayout: una salida JSON se copia, edita y exporta como documento legible", () => {
+    const JSON_CASO = JSON.stringify(salidas.case);
+    const LEGIBLE = structuredContentToText(JSON_CASO) ?? "";
+    const NOTA = "Códigos por revisar (no están en el currículo elegido): CE9.9.";
+    const pulsar = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+    const editar = (cambio: (v: string) => string) => {
+        pulsar("Editar texto");
+        const area = screen.getByRole("textbox") as HTMLTextAreaElement;
+        fireEvent.change(area, { target: { value: cambio(area.value) } });
+        pulsar("Vista previa");
+    };
+    const contribuir = async () => {
+        vi.mocked(authFetch).mockReset().mockResolvedValue(new Response("{}", { status: 200 }));
+        pulsar("Contribuir");
+        pulsar("Doy mi consentimiento y envío");
+        await waitFor(() => expect(authFetch).toHaveBeenCalledTimes(1));
+        return JSON.parse(String(vi.mocked(authFetch).mock.calls[0][1]?.body)).output;
+    };
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it("portapapeles y los cuatro formatos llevan el texto y la línea final; la pantalla sigue por apartados", async () => {
+        const envios = (["toTxt", "toHtml", "toDocx", "toPdf"] as const).map((m) => vi.spyOn(exportService, m).mockResolvedValue());
+        renderLayout({ outputText: JSON_CASO });
+        expect(screen.getByText("Normativa clave")).toBeTruthy();
+        expect(screen.getByText("Revisión curricular")).toBeTruthy();
+        expect(screen.getByText(/Revisión humana necesaria/)).toBeTruthy();
+        pulsar("Copiar");
+        expect(writeText).toHaveBeenCalledWith(`${LEGIBLE}\n\n${NOTA}`);
+        for (const name of ["TXT", "HTML", "Word", "PDF"]) pulsar(name);
+        for (const envio of envios) {
+            await waitFor(() => expect(envio).toHaveBeenCalledTimes(1));
+            expect(envio.mock.calls[0][0].content).toBe(`${LEGIBLE}\n\n${NOTA}`);
+        }
+    });
+
+    it("«Editar texto» abre el texto legible; lo editado se copia y el aviso de revisión no se pierde", () => {
+        renderLayout({ outputText: JSON_CASO });
+        editar((v) => {
+            expect(v).toBe(`${LEGIBLE}\n\n${NOTA}`);
+            return v.replace("Definir los roles", "Repartir los roles");
+        });
+        expect(screen.getByText("Repartir los roles")).toBeTruthy();
+        expect(screen.getByText(/Revisión humana necesaria/)).toBeTruthy();
+        pulsar("Copiar");
+        expect(writeText).toHaveBeenLastCalledWith(`${LEGIBLE.replace("Definir", "Repartir")}\n\n${NOTA}`);
+    });
+
+    it("«Contribuir» envía el JSON original si no se edita el contenido, y lo editado si se edita", async () => {
+        renderLayout({ outputText: JSON_CASO });
+        expect(await contribuir()).toBe(JSON_CASO);
+        cleanup();
+        renderLayout({ outputText: JSON_CASO });
+        editar((v) => v.replace(NOTA, ""));
+        expect(await contribuir()).toBe(JSON_CASO);
+        cleanup();
+        renderLayout({ outputText: JSON_CASO });
+        editar((v) => v.replace("Definir", "Repartir"));
+        expect(await contribuir()).toBe(LEGIBLE.replace("Definir", "Repartir"));
+    });
+
+    it("un JSON incompleto y el texto plano se copian tal cual", () => {
+        for (const crudo of [JSON_CASO.slice(0, 200), "## Sesión\n- Calentamiento"]) {
+            renderLayout({ outputText: crudo });
+            pulsar("Copiar");
+            expect(writeText).toHaveBeenLastCalledWith(crudo);
+            cleanup();
+        }
     });
 });

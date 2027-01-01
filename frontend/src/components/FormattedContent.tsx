@@ -11,6 +11,15 @@
 import { Fragment, useMemo, type ReactNode } from "react";
 
 import { cleanGeneratedText } from "@/lib/content-format";
+import {
+    NO_DATA_LABEL,
+    NO_ITEMS_LABEL,
+    humanizeKey,
+    isRenderablePrimitive,
+    parseStructuredContent,
+    visibleEntries,
+    type StructuredValue,
+} from "@/lib/structured-content";
 import { cn } from "@/lib/utils";
 
 type ContentBlock =
@@ -19,14 +28,6 @@ type ContentBlock =
     | { type: "unordered"; items: string[] }
     | { type: "ordered"; items: string[] }
     | { type: "code"; text: string; language?: string };
-
-type StructuredValue =
-    | string
-    | number
-    | boolean
-    | null
-    | StructuredValue[]
-    | { [key: string]: StructuredValue };
 
 interface FormattedContentProps {
     content: string;
@@ -141,60 +142,9 @@ function parseBlocks(content: string): ContentBlock[] {
     return blocks;
 }
 
-function parseStructuredContent(content: string): StructuredValue | null {
-    const cleaned = cleanGeneratedText(content);
-    if (!cleaned) return null;
-    if (!cleaned.startsWith("{") && !cleaned.startsWith("[")) {
-        return null;
-    }
-
-    try {
-        const parsed = JSON.parse(cleaned) as StructuredValue;
-        if (parsed && (Array.isArray(parsed) || typeof parsed === "object")) {
-            return parsed;
-        }
-    } catch {
-        return null;
-    }
-
-    return null;
-}
-
-// Rótulos con tilde para las claves de los esquemas JSON del backend (prompt_registry.py y la
-// revisión curricular de generators.py). El resto se compone a partir de la propia clave.
-const KEY_LABELS: Record<string, string> = {
-    accion: "Acción",
-    analisis: "Análisis",
-    area: "Área",
-    articulo: "Artículo",
-    codigo_curricular: "Código curricular",
-    codigos_del_formulario: "Códigos que venían en tu formulario",
-    codigos_no_encontrados: "Códigos no encontrados",
-    codigos_no_contrastados: "Códigos no contrastados",
-    proximos_pasos: "Próximos pasos",
-    puntuacion_global: "Puntuación global",
-    razon: "Razón",
-    requiere_revision_humana: "Requiere revisión humana",
-    _revision_curricular: "Revisión curricular",
-};
-
-function humanizeKey(key: string): string {
-    const label = KEY_LABELS[key.trim().toLowerCase()];
-    if (label) return label;
-    return key
-        .replace(/_/g, " ")
-        .replace(/\s+/g, " ")
-        .trim()
-        .replace(/^\w/, (match) => match.toUpperCase());
-}
-
-function isRenderablePrimitive(value: StructuredValue): value is string | number | boolean | null {
-    return value === null || ["string", "number", "boolean"].includes(typeof value);
-}
-
 function renderStructuredValue(value: StructuredValue, path: string, depth = 0): ReactNode {
     if (value === null) {
-        return <span className="text-sm italic text-ink-2">Sin dato relevante.</span>;
+        return <span className="text-sm italic text-ink-2">{NO_DATA_LABEL}</span>;
     }
 
     if (typeof value === "string") {
@@ -224,7 +174,7 @@ function renderStructuredValue(value: StructuredValue, path: string, depth = 0):
 
     if (Array.isArray(value)) {
         if (value.length === 0) {
-            return <span className="text-sm italic text-ink-2">Sin elementos.</span>;
+            return <span className="text-sm italic text-ink-2">{NO_ITEMS_LABEL}</span>;
         }
 
         if (value.every((item) => isRenderablePrimitive(item))) {
@@ -234,7 +184,7 @@ function renderStructuredValue(value: StructuredValue, path: string, depth = 0):
                         <li key={`${path}-${index}`} className="leading-7 !py-2">
                             <span className="dash">—</span>
                             {item === null ? (
-                                <span className="italic text-ink-2">Sin dato relevante.</span>
+                                <span className="italic text-ink-2">{NO_DATA_LABEL}</span>
                             ) : typeof item === "string" ? (
                                 renderInline(item)
                             ) : typeof item === "boolean" ? (
@@ -262,13 +212,7 @@ function renderStructuredValue(value: StructuredValue, path: string, depth = 0):
         );
     }
 
-    const entries = Object.entries(value).filter(([, entryValue]) => {
-        if (entryValue === null) return false;
-        if (typeof entryValue === "string") return entryValue.trim().length > 0;
-        if (Array.isArray(entryValue)) return entryValue.length > 0;
-        if (typeof entryValue === "object") return Object.keys(entryValue).length > 0;
-        return true;
-    });
+    const entries = visibleEntries(value);
 
     return (
         <div className="space-y-4">
