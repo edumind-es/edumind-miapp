@@ -128,3 +128,40 @@ export function describeCodeOrigin(codes: string[], fromForm: string[] = []): st
     if (!invented.length) return "Venían en tu formulario:";
     return `Venían en tu formulario: ${fromForm.join(", ")}. El resto pueden ser inventados:`;
 }
+
+export function isJsonDocument(text: string): boolean {
+    try {
+        const parsed: unknown = JSON.parse(text);
+        return Boolean(parsed) && typeof parsed === "object" && !Array.isArray(parsed);
+    } catch {
+        return false;
+    }
+}
+
+// Línea final para lo que se copia y exporta a partir de una salida JSON con _revision_curricular.
+// Las salidas de texto plano ya traen del servidor su «[Revisión curricular]»: ahí devuelve "".
+export function buildReviewNote(raw: string): string {
+    if (!isJsonDocument(cleanGeneratedText(raw))) return "";
+    const flags = detectReviewFlags(raw);
+    const uncontrasted = flags.uncontrastedCurriculumCodes ?? [];
+    const codes = uncontrasted.length ? uncontrasted : flags.unknownCurriculumCodes;
+    if (!codes.length) return "";
+
+    let reason = "no están en el currículo elegido";
+    if (uncontrasted.length) {
+        // «No se ha elegido currículo: los códigos no están contrastados.» -> «no se ha elegido currículo»
+        const short = (flags.uncontrastedReason ?? "").split(":")[0].trim().replace(/\.$/, "");
+        reason = short ? short.charAt(0).toLowerCase() + short.slice(1) : "sin contrastar con un currículo";
+    }
+    const fromForm = codes.filter((code) => flags.formCurriculumCodes?.includes(code));
+    const origin = !fromForm.length
+        ? ""
+        : fromForm.length === codes.length
+          ? " Ya venían escritos en el formulario."
+          : ` Ya venían escritos en el formulario: ${fromForm.join(", ")}.`;
+    return `Códigos por revisar (${reason}): ${codes.join(", ")}.${origin}`;
+}
+
+export function removeReviewNote(text: string, note: string): string {
+    return note && text.endsWith(note) ? text.slice(0, -note.length).trimEnd() : text;
+}

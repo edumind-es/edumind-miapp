@@ -25,7 +25,14 @@ import { FormattedContent } from "@/components/FormattedContent";
 import { NoticeBanner } from "@/components/NoticeBanner";
 import { WebLLMLoader } from "@/components/WebLLMLoader";
 import { ServerLoadingIndicator } from "@/components/ServerLoadingIndicator";
-import { cleanGeneratedText, describeCodeOrigin, detectReviewFlags } from "@/lib/content-format";
+import {
+    buildReviewNote,
+    cleanGeneratedText,
+    describeCodeOrigin,
+    detectReviewFlags,
+    isJsonDocument,
+    removeReviewNote,
+} from "@/lib/content-format";
 
 interface GeneratorLayoutProps {
     title: string;
@@ -121,7 +128,10 @@ export function GeneratorLayout({
 }: GeneratorLayoutProps) {
     const previewText = useMemo(() => outputText ?? extractTextFromChildren(preview), [outputText, preview]);
     const cleanedPreviewText = useMemo(() => cleanGeneratedText(previewText), [previewText]);
-    const [editableOutput, setEditableOutput] = useState(cleanedPreviewText);
+    // Los códigos por revisar viajan con el documento: línea final al copiar, editar y exportar.
+    const reviewNote = useMemo(() => buildReviewNote(reviewSource ?? previewText), [reviewSource, previewText]);
+    const documentText = cleanedPreviewText && reviewNote ? `${cleanedPreviewText}\n\n${reviewNote}` : cleanedPreviewText;
+    const [editableOutput, setEditableOutput] = useState(documentText);
     // Marca si el docente ha cambiado el texto a mano (solo cuenta para keepOwnPreview).
     const [edited, setEdited] = useState(false);
     const [mobileView, setMobileView] = useState<"form" | "output">("form");
@@ -132,26 +142,28 @@ export function GeneratorLayout({
     const [notice, setNotice] = useState<NoticeState>(null);
 
     useEffect(() => {
-        setEditableOutput(cleanedPreviewText);
+        setEditableOutput(documentText);
         setEdited(false);
         setOutputMode("preview");
-    }, [cleanedPreviewText]);
+    }, [documentText]);
 
     const handleEditedValue = useCallback((value: string) => {
         setEditableOutput(value);
         const trimmed = value.trim();
-        setEdited(trimmed !== "" && trimmed !== cleanedPreviewText.trim());
-    }, [cleanedPreviewText]);
+        setEdited(trimmed !== "" && trimmed !== documentText.trim());
+    }, [documentText]);
 
     const effectiveOutput = useMemo(() => {
-        const candidate = (editableOutput || cleanedPreviewText || "").trim();
+        const candidate = (editableOutput || documentText || "").trim();
         if (!candidate || candidate === DEFAULT_EMPTY_PREVIEW) {
             return "";
         }
         return candidate;
-    }, [cleanedPreviewText, editableOutput]);
+    }, [documentText, editableOutput]);
+    // El texto sin la línea final: una salida JSON solo se puede leer y pintar así.
+    const outputWithoutNote = removeReviewNote(effectiveOutput, reviewNote);
     // Avisos previos al uso: revisión humana (JSON) y códigos curriculares no encontrados.
-    const reviewFlags = useMemo(() => detectReviewFlags(reviewSource ?? effectiveOutput), [reviewSource, effectiveOutput]);
+    const reviewFlags = useMemo(() => detectReviewFlags(reviewSource ?? outputWithoutNote), [reviewSource, outputWithoutNote]);
     // El preview propio solo vale mientras el texto no se haya editado a mano.
     const showOwnPreview = keepOwnPreview && !edited;
     const editorKey = `${previewText.length}-${previewText.slice(0, 64)}`;
@@ -187,7 +199,8 @@ export function GeneratorLayout({
             setNotice(null);
             const payload = {
                 instruction: `${title} (contribución voluntaria)`,
-                output: effectiveOutput,
+                // Al dataset va el contenido, sin la línea de aviso que la app añade para el docente.
+                output: outputWithoutNote,
                 tool: window.location.pathname.replace(/^\/+/, "") || "generador",
                 provider: "unknown",
                 // El diálogo previo es el consentimiento: sin él el servidor rechaza la contribución.
@@ -398,7 +411,7 @@ export function GeneratorLayout({
                                     </div>
                                 ) : (
                                     <div className="flex-1 overflow-y-auto pr-1 lam-prose">
-                                        <FormattedContent content={effectiveOutput} />
+                                        <FormattedContent content={isJsonDocument(outputWithoutNote) ? outputWithoutNote : effectiveOutput} />
                                     </div>
                                 )}
                             </>
