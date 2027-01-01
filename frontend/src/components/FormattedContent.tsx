@@ -168,6 +168,7 @@ const KEY_LABELS: Record<string, string> = {
     area: "Área",
     articulo: "Artículo",
     codigo_curricular: "Código curricular",
+    codigos_del_formulario: "Códigos que venían en tu formulario",
     codigos_no_encontrados: "Códigos no encontrados",
     codigos_no_contrastados: "Códigos no contrastados",
     proximos_pasos: "Próximos pasos",

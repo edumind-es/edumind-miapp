@@ -50,6 +50,7 @@ from app.schemas import PlanningRequest, ProjectRequest, SituationRequest
 from app.services.admission_control_service import admission_control
 from app.services.ai_service import AIService
 from app.services.background_task_queue_service import enqueue_provider_alert_push_job
+from app.services.curriculum_codes import aparece_en
 from app.services.curriculum_matrix_service import CurriculumMatrixService
 from app.services.metrics_service import metrics
 from app.services.provider_observability_service import (
@@ -560,6 +561,18 @@ async def _repair_structured_output(
     return "".join(partes)
 
 
+# Claves del payload que añade el servidor: lo demás lo ha escrito o elegido el docente
+_CLAVES_DEL_SERVIDOR = {"matriz_id", "matriz_curricular_id", "marco_curricular"}
+
+
+def _codigos_del_formulario(prompt_bundle: PromptBundle, codigos: list[str]) -> list[str]:
+    """De una lista de códigos, los que ya venían en el formulario: no los ha inventado la IA."""
+    payload = prompt_bundle.sanitized_payload or {}
+    escrito = json.dumps([v for k, v in payload.items() if k not in _CLAVES_DEL_SERVIDOR], ensure_ascii=False)
+    escrito = escrito.replace("\\n", " ").replace("\\t", " ")
+    return [codigo for codigo in codigos if aparece_en(codigo, escrito)]
+
+
 def _curriculum_review(prompt_bundle: PromptBundle, text: str) -> Optional[dict[str, Any]]:
     """Revisa los códigos curriculares que cita la salida.
 
@@ -574,11 +587,16 @@ def _curriculum_review(prompt_bundle: PromptBundle, text: str) -> Optional[dict[
         resultado = CurriculumMatrixService.validate_cited_codes(matriz_id, text)
         if not resultado["desconocidos"]:
             return None
-        return {
+        revision: dict[str, Any] = {
             "matriz": matriz_id,
+            "motivo": "Hay códigos que no están en el currículo elegido.",
             "codigos_no_encontrados": resultado["desconocidos"],
-            "aviso": "La salida cita códigos que no existen en la matriz oficial seleccionada. Revísala antes de usarla.",
+            "aviso": "Revísalos antes de usar el documento.",
         }
+        del_formulario = _codigos_del_formulario(prompt_bundle, resultado["desconocidos"])
+        if del_formulario:
+            revision["codigos_del_formulario"] = del_formulario
+        return revision
 
     sin_contrastar = CurriculumMatrixService.find_uncontrasted_codes(text)
     if not sin_contrastar:
@@ -588,26 +606,32 @@ def _curriculum_review(prompt_bundle: PromptBundle, text: str) -> Optional[dict[
         if matriz_id
         else "No se ha elegido currículo: los códigos no están contrastados."
     )
+    del_formulario = _codigos_del_formulario(prompt_bundle, sin_contrastar)
+    todos_del_formulario = len(del_formulario) == len(sin_contrastar)
     return {
         "contrastado": False,
         "motivo": motivo,
         "codigos_no_contrastados": sin_contrastar,
-        "aviso": "Pueden ser inventados. Revísalos, o elige el currículo oficial y vuelve a generar.",
+        **({"codigos_del_formulario": del_formulario} if del_formulario else {}),
+        "aviso": ("" if todos_del_formulario else "Pueden ser inventados. ")
+        + "Revísalos, o elige el currículo oficial y vuelve a generar.",
     }
 
 
 def _curriculum_review_text_notice(revision: dict[str, Any]) -> str:
     """Línea de aviso que se añade al final de las salidas en texto plano."""
+    del_formulario = revision.get("codigos_del_formulario") or []
+    coletilla = f" Venían en tu formulario: {', '.join(del_formulario)}." if del_formulario else ""
     if revision.get("contrastado") is False:
         return (
             f"\n\n[Revisión curricular]: {revision['motivo']} "
             f"Códigos sin contrastar: {', '.join(revision['codigos_no_contrastados'])}. "
-            "Revísalos antes de usar el documento.\n"
+            f"Revísalos antes de usar el documento.{coletilla}\n"
         )
     return (
-        "\n\n[Revisión curricular]: códigos citados que no existen en la matriz "
+        "\n\n[Revisión curricular]: revisión humana necesaria. Códigos que no están en el currículo elegido, matriz "
         f"{revision['matriz']}: {', '.join(revision['codigos_no_encontrados'])}. "
-        "Revísalos antes de usar el documento.\n"
+        f"Revísalos antes de usar el documento.{coletilla}\n"
     )
 
 
@@ -691,9 +715,8 @@ async def _stream_generator(
                         documento = json.loads(full_response)
                         if isinstance(documento, dict):
                             documento["_revision_curricular"] = revision
-                            if revision.get("contrastado") is False:
-                                # Sin currículo contra el que contrastar, la salida no puede darse por revisada
-                                documento["requiere_revision_humana"] = True
+                            # Con códigos ajenos al currículo o sin contrastar, la salida no puede darse por revisada
+                            documento["requiere_revision_humana"] = True
                             full_response = json.dumps(documento, ensure_ascii=False)
                     yield full_response
                 except Exception:

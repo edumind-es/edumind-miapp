@@ -275,7 +275,8 @@ def test_con_curriculo_y_codigo_inventado_se_detecta_como_antes(client, api_v1_p
     assert revision["matriz"] == MATRIZ
     assert revision["codigos_no_encontrados"] == ["CE8.7"]
     assert "codigos_no_contrastados" not in revision
-    assert doc["requiere_revision_humana"] is False  # comportamiento anterior: no se fuerza
+    assert doc["requiere_revision_humana"] is True
+    assert "no están en el currículo elegido" in revision["motivo"]
 
 
 def test_sin_curriculo_el_texto_plano_lleva_la_linea_de_aviso(client, api_v1_prefix, monkeypatch):
@@ -356,3 +357,97 @@ def test_sin_cuenta_el_limite_sigue_y_el_mensaje_lo_explica(client, api_v1_prefi
     assert f"el límite es {config.settings.ADMISSION_ANON_MAX_INPUT_CHARS}" in detalle
     assert "inicia sesión" in detalle
     assert llamadas == []  # no se llega a llamar al motor
+
+
+# --- Con currículo elegido, cualquier código ajeno a la matriz se señala -------------------
+
+CON_MATRIZ = {"matriz_curricular": {"id": MATRIZ, "criterios": ["CE1.1"]}}
+
+
+def _ajenos(texto: str, matriz: str = MATRIZ) -> list[str]:
+    if not CurriculumMatrixService.get_matriz(matriz):
+        pytest.skip("matriz no disponible en el índice")
+    return CurriculumMatrixService.validate_cited_codes(matriz, texto)["desconocidos"]
+
+
+@pytest.mark.parametrize("codigo", ["CC.LL.L.3.2", "EFI.3.A.1.1", "EF.9.9", "CE 9.9", "CE-9.9", "OBJ99", "CCL9", "Z.7.7", "9.9", "Criterio 3 del área"])
+def test_con_curriculo_un_codigo_de_otra_forma_exige_revision(client, api_v1_prefix, monkeypatch, codigo):
+    if not CurriculumMatrixService.get_matriz(MATRIZ):
+        pytest.skip("matriz no disponible en el índice")
+    doc = _generar_rubrica(client, api_v1_prefix, monkeypatch, _rubrica_json(codigo), CON_MATRIZ)
+    assert doc["requiere_revision_humana"] is True
+    assert doc["_revision_curricular"]["codigos_no_encontrados"] == [codigo]
+    assert "codigos_del_formulario" not in doc["_revision_curricular"]
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "Nivel B2.1 del MCER, niveles A2 y B2.2, y C1.1 (MCER).",
+        "Descriptores CCL1, STEM2, CPSAA3, CPSAA3.1 y CE3.",
+        "Según el RD 157/2022, el D.155/2022, el art. 5.1 y la Ley 4/2011 (BOE-A-2022-3296).",
+        "1.1 Introducción\n2.3.1 Desarrollo\nEl 15.01.2027 a las 10.30, nota media 7.5 y 2.5 puntos.",
+        "Criterio 2.5 puntos. Folio A4, vitamina B12, HTML5.1, COVID-19, CO2, MP3 y versión v1.2.",
+        "Criterios CE1.1, CE 1.1, CE.1.1 y criterio 1.1; competencia CE1, bloque B1 y saber B1.2.",
+        "Ver https://ejemplo.es/CE9.9/B9.9",
+    ],
+)
+def test_lo_que_no_es_un_codigo_ajeno_no_se_marca(texto):
+    assert _ajenos(texto) == []
+
+
+def test_codigos_numericos_sueltos_se_miran_por_contexto():
+    assert _ajenos("Se evalúa con el criterio 9.9 y los criterios 1.1, 8.8 y 7.7.") == ["9.9", "8.8", "7.7"]
+    assert _ajenos("Criterios de evaluación:\n- 1.1: Uno\n- 9.8: Otro\n\nDesarrollo\n- 9.7 metros") == ["9.8"]
+
+
+def test_codigo_tras_un_salto_de_linea_en_json_no_se_escapa():
+    assert _ajenos('{"observaciones": "Lista:\\nCE9.9"}') == ["CE9.9"]
+
+
+def test_ningun_codigo_propio_de_una_matriz_se_da_por_ajeno():
+    """Muestra del índice (1 de cada 15); el recorrido completo se hizo al escribir el cambio."""
+    for resumen in CurriculumMatrixService._matrices()[::15]:
+        matriz = CurriculumMatrixService.get_matriz(resumen["id"])
+        codigos = [
+            item["codigo"]
+            for clave in ("competencias_especificas", "criterios", "saberes", "bloques")
+            for item in matriz.get(clave) or []
+            if item.get("codigo")
+        ]
+        assert _ajenos("\n".join(f"- {c}: texto" for c in codigos), matriz["id"]) == []
+        assert _ajenos(CurriculumMatrixService.build_prompt_context(matriz["id"]), matriz["id"]) == []
+
+
+def test_codigo_escrito_por_el_docente_se_senala_sin_llamarlo_inventado(client, api_v1_prefix, monkeypatch):
+    if not CurriculumMatrixService.get_matriz(MATRIZ):
+        pytest.skip("matriz no disponible en el índice")
+    extra = {**CON_MATRIZ, "descripcion": "Debate en clase. Quiero trabajar cc.ll.l.3.2"}
+    doc = _generar_rubrica(client, api_v1_prefix, monkeypatch, _rubrica_json("CC.LL.L.3.2"), extra)
+    assert doc["requiere_revision_humana"] is True
+    assert doc["_revision_curricular"]["codigos_del_formulario"] == ["CC.LL.L.3.2"]
+    assert "inventad" not in str(doc["_revision_curricular"])
+
+    doc = _generar_rubrica(
+        client, api_v1_prefix, monkeypatch, _rubrica_json("CE9.9"), {"descripcion": "Debate con el criterio 9.9 del área"}
+    )
+    assert doc["_revision_curricular"]["codigos_del_formulario"] == ["CE9.9"]
+    assert "inventad" not in str(doc["_revision_curricular"])
+
+
+def test_con_curriculo_el_texto_plano_lleva_el_motivo(client, api_v1_prefix, monkeypatch):
+    if not CurriculumMatrixService.get_matriz(MATRIZ):
+        pytest.skip("matriz no disponible en el índice")
+    _sin_cola(monkeypatch)
+    salida = "Trabajamos CE1.1, CC.LL.L.3.2 y B9.9."
+    monkeypatch.setattr(generators_module.AIService, "stream_chat", staticmethod(_falso_stream({"edumind": [salida]}, [])))
+    resp = client.post(
+        f"{api_v1_prefix}/generators/session",
+        json={"tema": "Saltos", "curso": "5º Primaria", "descripcion": "Sesión de saltos, saber B9.9", "provider": "edumind", **CON_MATRIZ},
+        headers=_usuario(),
+    )
+    assert resp.status_code == 200, resp.text
+    assert (
+        "[Revisión curricular]: revisión humana necesaria. Códigos que no están en el currículo elegido, "
+        f"matriz {MATRIZ}: CC.LL.L.3.2, B9.9. Revísalos antes de usar el documento. Venían en tu formulario: B9.9."
+    ) in resp.text
