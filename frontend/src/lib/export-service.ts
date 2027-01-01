@@ -26,9 +26,12 @@ export interface ExportOptions {
     title?: string;
 }
 
-function safeFilename(raw?: string): string {
+// Sin tildes pero legible: «Aplicación normativa» → «Aplicacion_normativa»
+export function safeFilename(raw?: string): string {
     const base = (raw || "documento").trim() || "documento";
     return base
+        .normalize("NFKD")
+        .replace(/\p{M}+/gu, "")
         .replace(/[^a-zA-Z0-9._-]+/g, "_")
         .replace(/_+/g, "_")
         .replace(/^_+|_+$/g, "")

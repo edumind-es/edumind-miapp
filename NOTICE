@@ -32,3 +32,12 @@ Autor: Luis Vilela Acuña
 
 VERIFICACIÓN DE AUTENTICIDAD:
 El software oficial de EDUmind siempre está firmado.
+
+---
+
+COMPONENTES DE TERCEROS:
+DejaVu Sans 2.37 (normal y negrita), en backend/app/assets/fonts/, sin modificar.
+Se incrusta en los PDF exportados. https://dejavu-fonts.github.io/
+Copyright (c) 2003 Bitstream, Inc.; Copyright (c) 2006 Tavmjong Bah.
+Los cambios de DejaVu son de dominio público. Licencia libre propia de la fuente:
+backend/app/assets/fonts/LICENSE-DejaVu.txt

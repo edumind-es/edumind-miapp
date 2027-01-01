@@ -18,14 +18,16 @@
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from typing import Optional
 from io import BytesIO
+from itertools import groupby
 from pathlib import Path
 from fpdf import FPDF
 import html
 import logging
 import re
+import unicodedata
 
 from app.core.rate_limit import limiter
 
@@ -33,8 +35,10 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-
-
+# DejaVu Sans (licencia en la misma carpeta): las fuentes propias del PDF solo cubren latin-1
+# y fallan con «—», comillas tipográficas, «…» o «€».
+FONTS_DIR = Path(__file__).resolve().parents[2] / "assets" / "fonts"
+PDF_FONT = "DejaVu"
 
 # Límites: la exportación es anónima y genera PDF en CPU; sin tope era un DoS trivial.
 MAX_EXPORT_CHARS = 200_000
@@ -45,10 +49,38 @@ class ExportRequest(BaseModel):
     filename: str = Field(default="documento", max_length=120)
     title: Optional[str] = Field(default=None, max_length=200)
 
+    @field_validator("content", "title", "filename", mode="before")
+    @classmethod
+    def _sin_caracteres_invalidos(cls, value: object) -> object:
+        # Antes de validar: pydantic rechaza un medio emoji y la respuesta de error acababa en 500.
+        return _strip_invalid_chars(value) if isinstance(value, str) else value
+
+
+def _strip_invalid_chars(text: str) -> str:
+    """Quita controles y medios emojis: no se pueden escribir en UTF-8 ni en el XML de Word."""
+    text = re.sub(r"\r\n?|[\x0b\x0c]", "\n", text)
+    return re.sub(r"[\x00-\x08\x0e-\x1f\x7f\ud800-\udfff\ufffe\uffff]", "", text)
+
+
+def _document_text(content: str) -> str:
+    # Las entidades HTML (&#1;) pueden volver a traer controles.
+    return _strip_invalid_chars(html.unescape(content))
+
+
+def _is_heading(line: str) -> bool:
+    """Regla común de Word y PDF: línea corta en mayúsculas, numerada o no, que no sea viñeta."""
+    if line.startswith(("- ", "• ", "* ")) or line.upper() != line:
+        return False
+    if re.match(r"^\d+[.)]\s+\S", line) and len(line) <= 120:
+        return True
+    return len(line) <= 90 and any(ch.isalpha() for ch in line)
+
 
 def _safe_filename(raw: str, extension: str) -> str:
     """Nombre de fichero ASCII seguro para Content-Disposition (sin comillas, saltos ni rutas)."""
     base = Path(raw or "").name
+    # Quita la tilde y deja la letra: «aplicación» → «aplicacion»
+    base = "".join(c for c in unicodedata.normalize("NFKD", base) if not unicodedata.combining(c))
     base = re.sub(r"[^A-Za-z0-9._-]+", "_", base).strip("._-") or "documento"
     return f"{base[:80]}.{extension}"
 
@@ -57,41 +89,55 @@ def _content_disposition(raw: str, extension: str) -> dict:
     return {"Content-Disposition": f'attachment; filename="{_safe_filename(raw, extension)}"'}
 
 
+def _printable(pdf: FPDF, text: str) -> str:
+    """Deja solo signos que la fuente activa puede dibujar, para que el PDF nunca falle."""
+    cmap = pdf.current_font.cmap
+
+    def fit(char: str) -> str:
+        if char == "\n" or (ord(char) in cmap and unicodedata.category(char) != "Cf"):
+            return char
+        equivalent = unicodedata.normalize("NFKC", char)
+        if equivalent != char and all(ord(c) in cmap for c in equivalent):
+            return equivalent
+        # Una letra que falta (chino...) deja marca; un emoji o un signo invisible se quita.
+        return "□" if char.isalnum() else ""
+
+    text = unicodedata.normalize("NFC", text.replace("\t", "    "))
+    return "".join(map(fit, text))
+
+
+def _build_pdf(payload: ExportRequest) -> bytes:
+    """PDF sencillo: título, contenido y, en negrita, los mismos encabezados que en Word."""
+    pdf = FPDF()
+    pdf.add_font(PDF_FONT, "", FONTS_DIR / "DejaVuSans.ttf")
+    pdf.add_font(PDF_FONT, "B", FONTS_DIR / "DejaVuSans-Bold.ttf")
+    pdf.add_page()
+    pdf.set_auto_page_break(auto=True, margin=15)
+
+    def write(text: str, style: str, size: int, height: int) -> None:
+        pdf.set_font(PDF_FONT, style, size)
+        pdf.multi_cell(0, height, _printable(pdf, text), new_x="LMARGIN", new_y="NEXT")
+
+    if payload.title:
+        write(payload.title, "B", 15, 9)
+        pdf.ln(5)
+
+    # DejaVu es más ancha que Helvetica: a 10 puntos ocupa lo que antes a 11.
+    for is_heading, lines in groupby(
+        _document_text(payload.content).split("\n"), key=lambda line: _is_heading(line.strip())
+    ):
+        write("\n".join(lines), "B" if is_heading else "", 10, 6)
+
+    return bytes(pdf.output())
+
+
 @router.post("/pdf")
 @limiter.limit("12/minute")
 async def export_pdf(request: Request, payload: ExportRequest):
     """Export content to PDF format."""
     try:
-        pdf = FPDF()
-        pdf.add_page()
-        pdf.set_auto_page_break(auto=True, margin=15)
-        
-        # Add title if provided
-        if payload.title:
-            pdf.set_font("Helvetica", "B", 16)
-            pdf.multi_cell(0, 10, payload.title)
-            pdf.ln(5)
-        
-        # Add content
-        pdf.set_font("Helvetica", "", 11)
-        
-        # Clean and encode content for PDF
-        clean_content = html.unescape(payload.content)
-        # Handle Unicode by encoding to latin-1 with replacement
-        try:
-            pdf.multi_cell(0, 6, clean_content)
-        except UnicodeEncodeError:
-            # Fallback: replace non-latin characters
-            safe_content = clean_content.encode('latin-1', errors='replace').decode('latin-1')
-            pdf.multi_cell(0, 6, safe_content)
-        
-        # Output to bytes
-        pdf_bytes = pdf.output()
-        buffer = BytesIO(pdf_bytes)
-        buffer.seek(0)
-        
         return StreamingResponse(
-            buffer,
+            BytesIO(_build_pdf(payload)),
             media_type="application/pdf",
             headers=_content_disposition(payload.filename, "pdf"),
         )
@@ -184,16 +230,14 @@ def _build_docx(payload: ExportRequest) -> bytes:
     documento = Document()
     if payload.title:
         documento.add_heading(payload.title, level=1)
-    for linea in html.unescape(payload.content).replace("\r\n", "\n").split("\n"):
+    for linea in _document_text(payload.content).split("\n"):
         texto = linea.rstrip()
         if not texto.strip():
             continue
         limpio = texto.strip()
         if limpio.startswith(("- ", "• ", "* ")):
             documento.add_paragraph(limpio[2:].strip(), style="List Bullet")
-        elif re.match(r"^\d+[.)]\s+\S", limpio) and len(limpio) <= 120 and limpio.upper() == limpio:
-            documento.add_heading(limpio, level=2)
-        elif len(limpio) <= 90 and limpio.upper() == limpio and any(ch.isalpha() for ch in limpio):
+        elif _is_heading(limpio):
             documento.add_heading(limpio.rstrip(":"), level=2)
         else:
             documento.add_paragraph(limpio)
