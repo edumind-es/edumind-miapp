@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT_DIR="/var/www/edumind_miapp"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+LOCAL_BASE_URL="${MIAPP_LOCAL_URL:-http://127.0.0.1:8000}"
 BACKEND_DIR="${ROOT_DIR}/backend"
 FRONTEND_DIR="${ROOT_DIR}/frontend"
 PHASE8_SECRET_KEY=${PHASE8_SECRET_KEY:-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}
@@ -33,7 +34,7 @@ curl -fsS \
     -X POST \
     -H "Content-Type: application/json" \
     -d '{"tipo_documento":"informe_tecnico","ambito":"Convivencia","demanda_inspeccion":"Revision del protocolo del centro","hallazgos":"Incidencias reiteradas en recreos","actuaciones_previas":"Seguimiento tutorial","evidencias":"Actas y registros","plazo_respuesta":"10 dias habiles","normativa_aplicable":"Ley 4/2011 y Decreto 8/2015","provider":"webgpu"}' \
-    http://127.0.0.1:8100/api/v1/generators/render/inspection_report > "${PHASE8_RENDER_JSON}"
+    "${LOCAL_BASE_URL}/api/v1/generators/render/inspection_report" > "${PHASE8_RENDER_JSON}"
 
 python3 - <<'PY' "${PHASE8_RENDER_JSON}"
 import json

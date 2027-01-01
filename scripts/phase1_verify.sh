@@ -3,7 +3,7 @@
 set -euo pipefail
 
 ROOT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-LOCAL_BASE_URL=${PHASE1_LOCAL_BASE_URL:-http://127.0.0.1:8100}
+LOCAL_BASE_URL=${PHASE1_LOCAL_BASE_URL:-${MIAPP_LOCAL_URL:-http://127.0.0.1:8000}}
 PUBLIC_BASE_URL=${PHASE1_PUBLIC_BASE_URL:-https://miapp.edumind.es}
 
 assert_http_code() {
@@ -53,8 +53,8 @@ assert_http_code 403 "$LOCAL_BASE_URL/api/v1/knowledge/document/legislacion/loml
 assert_http_code 403 "$LOCAL_BASE_URL/api/v1/normative/status" -H "X-Real-IP: 8.8.8.8"
 assert_http_code 403 "$LOCAL_BASE_URL/api/v1/generators/prompt-contracts" -H "X-Real-IP: 8.8.8.8"
 # La cabecera CF-Connecting-IP declarada por el cliente no debe dar acceso VPN
-assert_http_code 403 "$LOCAL_BASE_URL/api/v1/config/runtime-policy" -H "X-Real-IP: 8.8.8.8" -H "CF-Connecting-IP: 10.8.0.1"
-assert_http_code 403 "$LOCAL_BASE_URL/api/v1/health/providers" -H "X-Real-IP: 8.8.8.8" -H "CF-Connecting-IP: 10.8.0.1"
+assert_http_code 403 "$LOCAL_BASE_URL/api/v1/config/runtime-policy" -H "X-Real-IP: 8.8.8.8" -H "CF-Connecting-IP: 10.0.0.1"
+assert_http_code 403 "$LOCAL_BASE_URL/api/v1/health/providers" -H "X-Real-IP: 8.8.8.8" -H "CF-Connecting-IP: 10.0.0.1"
 
 echo ""
 echo "[3/3] Validando exposicion publica"

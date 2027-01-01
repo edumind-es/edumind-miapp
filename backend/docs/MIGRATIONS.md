@@ -57,7 +57,7 @@ Downgrade one step:
 ```bash
 .venv/bin/python scripts/migrate_sqlite_to_postgres.py \
   --source sqlite:///./edumind.db \
-  --target postgresql+psycopg://USER:PASSWORD@127.0.0.1:5435/edumind_miapp \
+  --target postgresql+psycopg://USER:PASSWORD@127.0.0.1:PUERTO_POSTGRES/edumind_miapp \
   --truncate-target
 ```
 
@@ -65,7 +65,7 @@ Downgrade one step:
 
 ```bash
 RUNTIME_ENV=production
-DATABASE_URL=postgresql+psycopg://USER:PASSWORD@127.0.0.1:5435/edumind_miapp
+DATABASE_URL=postgresql+psycopg://USER:PASSWORD@127.0.0.1:PUERTO_POSTGRES/edumind_miapp
 DB_AUTO_CREATE=false
 DB_MANAGED_BY_ALEMBIC=true
 ```

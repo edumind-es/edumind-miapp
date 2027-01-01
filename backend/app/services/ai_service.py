@@ -222,7 +222,7 @@ class AIService:
                     yield chunk.text
         
         elif provider == "edumind":
-            # Call to core.losmundosedufis.com (EDUmind Core)
+            # Llamada a EDUmind Core (URL en EDUMIND_CORE_URL)
             core_url = settings.EDUMIND_CORE_URL
             core_token = settings.EDUMIND_CORE_TOKEN
             

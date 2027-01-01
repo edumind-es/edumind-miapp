@@ -3,10 +3,11 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 FRONTEND_DIR="$ROOT_DIR/frontend"
+LOCAL_BASE_URL="${MIAPP_LOCAL_URL:-http://127.0.0.1:8000}"
 
 echo "== FASE 7 verify =="
 
-AUTH_CONFIG="$(curl -fsS http://127.0.0.1:8100/api/v1/auth/config)"
+AUTH_CONFIG="$(curl -fsS "${LOCAL_BASE_URL}/api/v1/auth/config")"
 echo "$AUTH_CONFIG" | grep -q '"auth_mode":"authentik"'
 echo "$AUTH_CONFIG" | grep -q '"sso_enabled":true'
 echo "OK  auth config en modo authentik"
