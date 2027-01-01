@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-UNIT_SRC="/var/www/edumind_miapp/deploy/systemd-user/edumind-miapp-background-worker.service"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+UNIT_SRC="${ROOT_DIR}/deploy/systemd-user/edumind-miapp-background-worker.service"
 UNIT_DIR="$HOME/.config/systemd/user"
 UNIT_DST="$UNIT_DIR/edumind-miapp-background-worker.service"
 
@@ -11,7 +12,8 @@ if [[ ! -f "$UNIT_SRC" ]]; then
 fi
 
 mkdir -p "$UNIT_DIR"
-cp "$UNIT_SRC" "$UNIT_DST"
+# El unit del repo lleva el marcador RUTA_APP: se sustituye al instalar.
+sed "s#RUTA_APP#${ROOT_DIR}#g" "$UNIT_SRC" > "$UNIT_DST"
 systemctl --user daemon-reload
 systemctl --user enable --now edumind-miapp-background-worker.service
 systemctl --user status edumind-miapp-background-worker.service --no-pager -l

@@ -1,11 +1,9 @@
 # Cabeceras de seguridad de miapp.
 # Se incluye DENTRO de cada location que declare add_header propio:
 # nginx descarta todas las cabeceras heredadas del server en cuanto un
-# bloque hijo declara la suya. Lo incluyen las plantillas
-# ops/nginx/edumind-ai-pro.conf y nginx_production.conf, y
+# bloque hijo declara la suya. Lo incluye ops/nginx/nginx.ejemplo.conf, y
 # scripts/preflight_release.sh comprueba que las cabeceras llegan.
-# Se mantiene a mano (no lo genera ningún script) y se despliega en
-# /etc/nginx/sites-available/ junto al site.
+# Se mantiene a mano (no lo genera ningún script).
 
 add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
 add_header X-Content-Type-Options "nosniff" always;

@@ -52,6 +52,8 @@ run_block() {
     echo '```'
 }
 
+LOCAL_BASE_URL="${MIAPP_LOCAL_URL:-http://127.0.0.1:8000}"
+
 print_env_keys() {
     local file_path="$1"
     if [[ -f "$file_path" ]]; then
@@ -74,7 +76,7 @@ cat <<EOF
 
 - Generado en: ${timestamp}
 - Host: ${hostname_value}
-- Repo: /var/www/edumind_miapp
+- Repo: ${ROOT_DIR}
 - Rama: ${branch}
 - Commit: ${commit}
 - Cambios detectados: ${status_total} (${status_modified} modificados, ${status_untracked} no seguidos)
@@ -96,7 +98,7 @@ run_block "systemctl --user --no-pager --type=service --all | rg 'edumind|ollama
 cat <<'EOF'
 ## Runtime contenedores relacionados
 EOF
-run_block "docker ps --format '{{.Names}}\t{{.Status}}\t{{.Ports}}' | rg 'edumind-miapp-postgres|redis|liga-edumind-db-prod|liga-edumind-redis-prod'"
+run_block "docker ps --format '{{.Names}}\t{{.Status}}\t{{.Ports}}' | rg 'postgres|redis'"
 
 cat <<'EOF'
 ## Inventario de variables (.env)
@@ -115,7 +117,7 @@ echo '```'
 cat <<'EOF'
 ## Health backend
 EOF
-run_block "curl -fsS --max-time 4 'http://127.0.0.1:8100/api/v1/health?include_checks=true'"
+run_block "curl -fsS --max-time 4 '$LOCAL_BASE_URL/api/v1/health?include_checks=true'"
 
 cat <<'EOF'
 ## Revision de migraciones activa
@@ -125,7 +127,7 @@ run_block "cd '$ROOT_DIR/backend' && env -u DEBUG PYTHONPATH=. ./.venv/bin/pytho
 cat <<'EOF'
 ## Runtime policy
 EOF
-run_block "curl -fsS --max-time 4 'http://127.0.0.1:8100/api/v1/config/runtime-policy'"
+run_block "curl -fsS --max-time 4 '$LOCAL_BASE_URL/api/v1/config/runtime-policy'"
 
 cat <<'EOF'
 ## Frontend build actual

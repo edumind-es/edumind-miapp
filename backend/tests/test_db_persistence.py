@@ -49,7 +49,7 @@ def test_settings_require_alembic_for_postgres():
         Settings(
             **BASE_SETTINGS,
             RUNTIME_ENV="production",
-            DATABASE_URL="postgresql+psycopg://edumind:secret@127.0.0.1:5435/edumind_miapp",
+            DATABASE_URL="postgresql+psycopg://edumind:secret@127.0.0.1:5432/edumind_miapp",
             DB_AUTO_CREATE=False,
             DB_MANAGED_BY_ALEMBIC=False,
         )

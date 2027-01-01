@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-ROOT_DIR="/var/www/edumind_miapp"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BACKEND_DIR="${ROOT_DIR}/backend"
 TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/edumind-phase5.XXXXXX")
 TMP_MIGRATION_DB="${TMP_DIR}/test_phase5_migrations.db"

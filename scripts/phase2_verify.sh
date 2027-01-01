@@ -3,7 +3,7 @@
 set -euo pipefail
 
 ROOT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-LOCAL_BASE_URL=${PHASE2_LOCAL_BASE_URL:-http://127.0.0.1:8100}
+LOCAL_BASE_URL=${PHASE2_LOCAL_BASE_URL:-${MIAPP_LOCAL_URL:-http://127.0.0.1:8000}}
 REDIS_URL=${REDIS_URL:-redis://127.0.0.1:6379/0}
 
 echo "[1/3] Validando checks acumulados"

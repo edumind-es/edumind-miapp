@@ -35,10 +35,12 @@ Unidad versionada en repo:
 - `deploy/systemd/edumind-miapp-training-worker@.service`
 - `deploy/systemd-user/edumind-miapp-training-worker.service`
 
+Las unidades llevan el marcador `RUTA_APP`; los scripts de instalación lo sustituyen por la carpeta del proyecto.
+
 Instalación (root):
 
 ```bash
-sudo USUARIO_SERVICIO=<usuario> /var/www/edumind_miapp/backend/scripts/install_training_worker_service.sh 1
+sudo USUARIO_SERVICIO=<usuario> RUTA_APP/backend/scripts/install_training_worker_service.sh 1
 ```
 
 Gestión:
@@ -54,7 +56,7 @@ sudo journalctl -u edumind-miapp-training-worker@1.service -f
 Instalación:
 
 ```bash
-/var/www/edumind_miapp/backend/scripts/install_training_worker_user_service.sh
+RUTA_APP/backend/scripts/install_training_worker_user_service.sh
 ```
 
 Gestión:

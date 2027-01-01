@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT_DIR="/var/www/edumind_miapp"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+LOCAL_BASE_URL="${MIAPP_LOCAL_URL:-http://127.0.0.1:8000}"
 BACKEND_DIR="${ROOT_DIR}/backend"
 FRONTEND_DIR="${ROOT_DIR}/frontend"
 PHASE9_SECRET_KEY=${PHASE9_SECRET_KEY:-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}
@@ -31,16 +32,16 @@ env -u DEBUG \
     ./.venv/bin/pytest -q tests/test_api.py tests/test_normative_and_telemetry.py tests/test_metrics_service.py
 echo "OK  backend observability tests"
 
-curl -fsS http://127.0.0.1:8100/api/v1/health/public >/dev/null
+curl -fsS "${LOCAL_BASE_URL}/api/v1/health/public" >/dev/null
 echo "OK  health/public local"
 
-curl -fsS http://127.0.0.1:8100/api/v1/health/dependencies >/dev/null
+curl -fsS "${LOCAL_BASE_URL}/api/v1/health/dependencies" >/dev/null
 echo "OK  health/dependencies local"
 
-curl -fsS http://127.0.0.1:8100/api/v1/health/internal >/dev/null
+curl -fsS "${LOCAL_BASE_URL}/api/v1/health/internal" >/dev/null
 echo "OK  health/internal local"
 
-curl -fsS http://127.0.0.1:8100/api/v1/metrics/prometheus > "${PHASE9_PROM}"
+curl -fsS "${LOCAL_BASE_URL}/api/v1/metrics/prometheus" > "${PHASE9_PROM}"
 grep -q 'edumind_uptime_seconds' "${PHASE9_PROM}"
 grep -q 'edumind_navigation_invalid_by_referrer_total' "${PHASE9_PROM}"
 echo "OK  metrics/prometheus expone series observables"

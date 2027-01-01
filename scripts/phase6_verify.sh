@@ -2,7 +2,8 @@
 
 set -euo pipefail
 
-ROOT_DIR="/var/www/edumind_miapp"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+LOCAL_BASE_URL="${MIAPP_LOCAL_URL:-http://127.0.0.1:8000}"
 BACKEND_DIR="${ROOT_DIR}/backend"
 PHASE6_SECRET_KEY=${PHASE6_SECRET_KEY:-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}
 TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/edumind-phase6.XXXXXX")
@@ -31,7 +32,7 @@ env -u DEBUG \
 
 echo "==> Verificando migration runtime y config de auth"
 env -u DEBUG PYTHONPATH=. ./.venv/bin/python scripts/run_migrations.py current
-curl -fsS http://127.0.0.1:8100/api/v1/auth/config >/tmp/edumind_phase6_auth_config.json
+curl -fsS "${LOCAL_BASE_URL}/api/v1/auth/config" >/tmp/edumind_phase6_auth_config.json
 python3 - <<'PY'
 import json
 from pathlib import Path
