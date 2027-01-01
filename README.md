@@ -35,7 +35,7 @@ Los datos de las capturas son inventados. Las respuestas son reales, sin retocar
 
 **La IA se equivoca.** Lee el borrador entero y corrígelo antes de usarlo.
 
-**Elige siempre el currículo.** Al probar una rúbrica sin elegirlo, la IA se inventó los códigos de los criterios. Con el currículo marcado, usó los oficiales.
+**Elige siempre el currículo.** Con el currículo marcado, la IA usó los códigos oficiales. Sin elegirlo puede inventárselos: si aparece alguno, la app te avisa de que no está contrastado. Aun con currículo, repasa los códigos antes de usarlos.
 
 Empieza por algo pequeño: una rúbrica de una tarea que ya conozcas. Así verás enseguida qué acierta y qué no.
 
@@ -106,9 +106,9 @@ npm run dev
 ### Pruebas
 
 ```bash
-cd backend && PYTHONPATH=. pytest -q   # 253 pruebas; mismas variables de arriba
+cd backend && PYTHONPATH=. pytest -q   # 265 pruebas; mismas variables de arriba
 cd frontend && npm run lint
-cd frontend && npm test                # 43 pruebas
+cd frontend && npm test                # 47 pruebas
 cd frontend && npm run build
 ```
 
