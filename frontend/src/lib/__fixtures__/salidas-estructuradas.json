@@ -1,0 +1,74 @@
+{
+  "case": {
+    "analisis": "El supuesto plantea un grupo de 5.º de Primaria con 24 alumnos, dos de ellos con necesidades específicas de apoyo.\n\nLa clave está en la **participación** de todo el grupo.",
+    "propuesta": "Secuencia de seis sesiones de juegos cooperativos con roles rotatorios.",
+    "normativa_clave": ["Decreto 155/2022, de Galicia: currículo de Primaria", "Criterio de evaluación CE9.9"],
+    "riesgos": ["Exclusión en los equipos", "Falta de tiempo para la reflexión final"],
+    "acciones_prioritarias": ["Definir los roles", "Preparar la rúbrica de observación"],
+    "nivel_confianza": 0.82,
+    "requiere_revision_humana": true,
+    "_revision_curricular": {
+      "matriz": "galicia_primaria_ef_5",
+      "motivo": "Hay códigos que no están en el currículo elegido.",
+      "codigos_no_encontrados": ["CE9.9"]
+    }
+  },
+  "defense": {
+    "veredicto": "Defensa sólida, con margen de mejora en la justificación normativa.",
+    "puntuacion_global": 7.5,
+    "fortalezas": ["Estructura clara", "Ejemplos reales de aula"],
+    "mejoras": ["Citar el artículo exacto", "Cerrar con una conclusión"],
+    "normativa_recomendada": ["Ley Orgánica 3/2020 (LOMLOE)"],
+    "proximos_pasos": ["Ensayar con cronómetro", "Preparar dos preguntas del tribunal"],
+    "requiere_revision_humana": false
+  },
+  "inspection_report": {
+    "resumen_ejecutivo": "El centro dispone de plan de convivencia, pero no consta su revisión anual.",
+    "hechos_relevantes": ["Plan aprobado en 2023", "Sin acta de revisión en 2025"],
+    "riesgos_prioritarios": ["Medidas correctoras sin respaldo documental"],
+    "actuaciones_requeridas": [
+      {
+        "accion": "Revisar y aprobar el plan de convivencia",
+        "responsable": "Equipo directivo",
+        "plazo": "30 días",
+        "evidencia_asociada": "Acta del consejo escolar"
+      },
+      { "accion": "Informar a las familias", "responsable": "Secretaría", "plazo": "15 días" }
+    ],
+    "normativa_relevante": ["Ley 4/2011 de convivencia", "Decreto 8/2015"],
+    "alertas": [],
+    "requiere_revision_humana": true
+  },
+  "reinforcement_plan": {
+    "resumen_necesidad": "Dificultades en la resolución de problemas con fracciones.",
+    "objetivos_prioritarios": ["Comparar fracciones con apoyo visual", "Resolver problemas de dos pasos"],
+    "actuaciones": [
+      {
+        "accion": "Taller manipulativo de fracciones",
+        "frecuencia": "Dos sesiones por semana",
+        "responsable": "Tutoría",
+        "evidencia_esperada": "Cuaderno de problemas"
+      },
+      {
+        "accion": "Apoyo entre iguales",
+        "frecuencia": "Semanal",
+        "responsable": "Profesorado de apoyo",
+        "evidencia_esperada": "Registro de observación"
+      }
+    ],
+    "seguimiento": ["Revisión quincenal con la familia"],
+    "indicadores": ["Resuelve 4 de cada 5 problemas"],
+    "alertas": ["Valorar una evaluación psicopedagógica si no avanza"],
+    "requiere_revision_humana": true
+  },
+  "normativa": {
+    "respuesta": "Ante un posible caso de acoso, la dirección abre el protocolo y designa a una persona responsable.",
+    "evidencias": [
+      { "norma": "Ley 4/2011", "articulo": "Artículo 30", "razon": "Define las medidas ante el acoso escolar" },
+      { "norma": "Decreto 8/2015", "articulo": "Artículo 45", "razon": "Regula el procedimiento corrector" }
+    ],
+    "nivel_confianza": 0.7,
+    "requiere_revision_humana": true,
+    "alertas": ["Contrastar con el protocolo vigente de la Xunta"]
+  }
+}
