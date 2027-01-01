@@ -79,6 +79,8 @@ def _is_heading(line: str) -> bool:
 def _safe_filename(raw: str, extension: str) -> str:
     """Nombre de fichero ASCII seguro para Content-Disposition (sin comillas, saltos ni rutas)."""
     base = Path(raw or "").name
+    # Quita la tilde y deja la letra: «aplicación» → «aplicacion»
+    base = "".join(c for c in unicodedata.normalize("NFKD", base) if not unicodedata.combining(c))
     base = re.sub(r"[^A-Za-z0-9._-]+", "_", base).strip("._-") or "documento"
     return f"{base[:80]}.{extension}"
 

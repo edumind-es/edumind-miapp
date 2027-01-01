@@ -106,3 +106,12 @@ def test_pdf_largo_en_espanol_conserva_el_texto_y_pesa_poco(exportar):
     assert texto.count("• Responsable: tutoría – 6.º A") == 150
     assert "APARTADO 150" in texto
     assert len(pdf) < 300_000
+
+
+def test_nombre_del_fichero_sin_tildes_pero_legible():
+    from app.api.v1.export import _safe_filename
+
+    assert _safe_filename("aplicación_normativa_galicia", "pdf") == "aplicacion_normativa_galicia.pdf"
+    assert _safe_filename("Situación — 4.º: el año", "docx") == "Situacion_4.o_el_ano.docx"
+    assert _safe_filename('a"b\r\nc', "txt") == "a_b_c.txt"
+    assert _safe_filename("¿?", "pdf") == "documento.pdf"
