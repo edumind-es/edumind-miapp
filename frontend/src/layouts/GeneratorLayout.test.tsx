@@ -8,9 +8,11 @@
  * (at your option) any later version.
  */
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { authFetch } from "@/lib/auth-client";
+import { exportService } from "@/lib/export-service";
 import { GeneratorLayout } from "./GeneratorLayout";
 
 vi.mock("@/lib/auth-client", () => ({ authFetch: vi.fn() }));
@@ -137,5 +139,72 @@ describe("GeneratorLayout con vista previa propia", () => {
         const aviso = screen.getByText(/no están en el currículo elegido/).textContent;
         expect(aviso).toContain("Venían en tu formulario: revísalos");
         expect(aviso).not.toContain("inventados");
+    });
+});
+
+describe("GeneratorLayout: los códigos por revisar viajan con el documento", () => {
+    const REVISION = { ...JSON.parse(RUBRICA_JSON), _revision_curricular: { codigos_no_encontrados: ["CC.LL.L.3.2"] } };
+    const CON_REVISION = JSON.stringify(REVISION);
+    const NOTA = "Códigos por revisar (no están en el currículo elegido): CC.LL.L.3.2.";
+    const pulsar = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+    const rubrica = { outputText: TEXTO_PLANO, keepOwnPreview: true, reviewSource: CON_REVISION };
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it("la línea cierra lo copiado y los cuatro formatos, y la tabla sigue en pantalla", async () => {
+        const envios = (["toTxt", "toHtml", "toDocx", "toPdf"] as const).map((m) => vi.spyOn(exportService, m).mockResolvedValue());
+        renderLayout(rubrica);
+        expect(screen.getByRole("table")).toBeTruthy();
+        pulsar("Copiar");
+        expect(writeText).toHaveBeenCalledWith(`${TEXTO_PLANO}\n\n${NOTA}`);
+        for (const name of ["TXT", "HTML", "Word", "PDF"]) pulsar(name);
+        for (const envio of envios) {
+            await waitFor(() => expect(envio).toHaveBeenCalledTimes(1));
+            expect(envio.mock.calls[0][0].content).toBe(`${TEXTO_PLANO}\n\n${NOTA}`);
+        }
+    });
+
+    it("el docente la ve en «Editar texto» y puede borrarla", () => {
+        renderLayout(rubrica);
+        pulsar("Editar texto");
+        const area = screen.getByRole("textbox") as HTMLTextAreaElement;
+        expect(area.value.endsWith(NOTA)).toBe(true);
+        fireEvent.change(area, { target: { value: TEXTO_PLANO } });
+        pulsar("Vista previa");
+        pulsar("Copiar");
+        expect(writeText).toHaveBeenLastCalledWith(TEXTO_PLANO);
+    });
+
+    it("una salida que se queda en JSON lleva la línea al copiar y se sigue pintando por apartados", () => {
+        renderLayout({ outputText: CON_REVISION });
+        expect(screen.getByText("Revisión curricular")).toBeTruthy();
+        expect(screen.getByText(/Revisión humana necesaria/)).toBeTruthy();
+        pulsar("Copiar");
+        expect(writeText).toHaveBeenCalledWith(`${CON_REVISION}\n\n${NOTA}`);
+
+        // Editada sin tocar la línea, sigue pintándose por apartados
+        pulsar("Editar texto");
+        const area = screen.getByRole("textbox") as HTMLTextAreaElement;
+        fireEvent.change(area, { target: { value: area.value.replace("Debate", "Coloquio") } });
+        pulsar("Vista previa");
+        expect(screen.getByText("Coloquio")).toBeTruthy();
+        expect(screen.getByText("Revisión curricular")).toBeTruthy();
+    });
+
+    it("el texto plano con su «[Revisión curricular]» no se duplica", () => {
+        const texto = "Sesión\n\n[Revisión curricular]: No se ha elegido currículo: los códigos no están contrastados. Códigos sin contrastar: CE1.1. Revísalos antes de usar el documento.";
+        renderLayout({ outputText: texto });
+        pulsar("Copiar");
+        expect(writeText).toHaveBeenCalledWith(texto);
+    });
+
+    it("«Contribuir» envía lo mismo que antes, sin la línea", async () => {
+        vi.mocked(authFetch).mockResolvedValue(new Response("{}", { status: 200 }));
+        renderLayout(rubrica);
+        pulsar("Contribuir");
+        pulsar("Doy mi consentimiento y envío");
+        await waitFor(() => expect(authFetch).toHaveBeenCalledTimes(1));
+        const cuerpo = JSON.parse(String(vi.mocked(authFetch).mock.calls[0][1]?.body));
+        expect(cuerpo.output).toBe(TEXTO_PLANO);
     });
 });
