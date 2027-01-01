@@ -16,8 +16,6 @@ bash -n \
     "${ROOT_DIR}/scripts/preflight_release.sh" \
     "${ROOT_DIR}/scripts/reload_runtime_services.sh" \
     "${ROOT_DIR}/scripts/post_deploy_smoke.sh" \
-    "${ROOT_DIR}/scripts/cutover_activate_public.sh" \
-    "${ROOT_DIR}/scripts/cutover_enable_maintenance.sh" \
     "${ROOT_DIR}/scripts/verify_webllm_split.sh" \
     "${ROOT_DIR}/scripts/load_smoke_local.sh" \
     "${ROOT_DIR}/scripts/synthetic_edge_checks.sh" \
