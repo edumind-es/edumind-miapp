@@ -119,4 +119,23 @@ describe("GeneratorLayout con vista previa propia", () => {
         // Un solo aviso: el genérico del modelo no se repite
         expect(screen.queryByText(/El modelo ha marcado esta salida/)).toBeNull();
     });
+
+    it("con currículo elegido avisa una sola vez de los códigos ajenos y no llama inventado a lo que escribió el docente", () => {
+        const conRevision = (revision: object) => JSON.stringify({ ...JSON.parse(RUBRICA_JSON), _revision_curricular: revision });
+        renderLayout({ outputText: TEXTO_PLANO, keepOwnPreview: true, reviewSource: conRevision({ codigos_no_encontrados: ["CC.LL.L.3.2"] }) });
+        expect(screen.getByText(/no están en el currículo elegido/).textContent).toContain(
+            "Revisión humana necesaria. Hay códigos que no están en el currículo elegido: CC.LL.L.3.2. Pueden ser inventados: revísalos antes de usar el documento."
+        );
+        expect(screen.queryByText(/El modelo ha marcado esta salida/)).toBeNull();
+        cleanup();
+
+        renderLayout({
+            outputText: TEXTO_PLANO,
+            keepOwnPreview: true,
+            reviewSource: conRevision({ codigos_no_encontrados: ["CE9.9"], codigos_del_formulario: ["CE9.9"] }),
+        });
+        const aviso = screen.getByText(/no están en el currículo elegido/).textContent;
+        expect(aviso).toContain("Venían en tu formulario: revísalos");
+        expect(aviso).not.toContain("inventados");
+    });
 });

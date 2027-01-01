@@ -41,6 +41,18 @@ describe("detectReviewFlags", () => {
         expect(flags.uncontrastedCurriculumCodes).toEqual(["CE1.1", "CE8.7"]);
         expect(flags.uncontrastedReason).toBe("No se ha elegido currículo: los códigos no están contrastados.");
     });
+    it("separa los códigos que escribió el docente, en JSON y en texto plano", () => {
+        const json = detectReviewFlags(
+            JSON.stringify({ _revision_curricular: { codigos_no_encontrados: ["CC.LL.L.3.2", "CE9.9"], codigos_del_formulario: ["CE9.9"] } })
+        );
+        const texto = detectReviewFlags(
+            "Sesión\n\n[Revisión curricular]: revisión humana necesaria. Códigos que no están en el currículo elegido, matriz galicia/primaria/educacion-fisica/5o: CC.LL.L.3.2, CE9.9. Revísalos antes de usar el documento. Venían en tu formulario: CE9.9.\n"
+        );
+        for (const flags of [json, texto]) {
+            expect(flags.unknownCurriculumCodes).toEqual(["CC.LL.L.3.2", "CE9.9"]);
+            expect(flags.formCurriculumCodes).toEqual(["CE9.9"]);
+        }
+    });
     it("no marca nada en una salida limpia", () => {
         expect(detectReviewFlags("Todo correcto con CE1.1")).toEqual({ humanReview: false, unknownCurriculumCodes: [] });
     });

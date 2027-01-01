@@ -60,6 +60,8 @@ export interface ReviewFlags {
     uncontrastedCurriculumCodes?: string[];
     /** Motivo que da el servidor para no haber podido contrastarlos. */
     uncontrastedReason?: string;
+    /** De los códigos señalados, los que el docente ya había escrito en el formulario. */
+    formCurriculumCodes?: string[];
 }
 
 // Avisos que el docente debe ver antes de usar una salida: revisión humana (campo de los
@@ -75,7 +77,7 @@ export function detectReviewFlags(raw: string): ReviewFlags {
             const record = parsed as Record<string, unknown>;
             flags.humanReview = record.requiere_revision_humana === true;
             const revision = record._revision_curricular as
-                | { codigos_no_encontrados?: unknown; codigos_no_contrastados?: unknown; motivo?: unknown }
+                | { codigos_no_encontrados?: unknown; codigos_no_contrastados?: unknown; codigos_del_formulario?: unknown; motivo?: unknown }
                 | undefined;
             if (Array.isArray(revision?.codigos_no_encontrados)) {
                 flags.unknownCurriculumCodes = revision.codigos_no_encontrados.filter(
@@ -87,6 +89,11 @@ export function detectReviewFlags(raw: string): ReviewFlags {
                     (c): c is string => typeof c === "string"
                 );
                 if (typeof revision.motivo === "string") flags.uncontrastedReason = revision.motivo;
+            }
+            if (Array.isArray(revision?.codigos_del_formulario) && revision.codigos_del_formulario.length) {
+                flags.formCurriculumCodes = revision.codigos_del_formulario.filter(
+                    (c): c is string => typeof c === "string"
+                );
             }
             return flags;
         }
@@ -107,5 +114,17 @@ export function detectReviewFlags(raw: string): ReviewFlags {
         flags.uncontrastedCurriculumCodes = sinContrastar[2].split(",").map((c) => c.trim()).filter(Boolean);
         if (sinContrastar[1]) flags.uncontrastedReason = sinContrastar[1];
     }
+    const delFormulario = text.match(/\[Revisión curricular\][^\n]*Venían en tu formulario:\s*([^\n]+?)\.\s*$/m);
+    if (delFormulario) {
+        flags.formCurriculumCodes = delFormulario[1].split(",").map((c) => c.trim()).filter(Boolean);
+    }
     return flags;
+}
+
+// Qué se le dice al docente de los códigos señalados: lo que él escribió no se llama inventado.
+export function describeCodeOrigin(codes: string[], fromForm: string[] = []): string {
+    const invented = codes.filter((code) => !fromForm.includes(code));
+    if (!fromForm.length) return "Pueden ser inventados:";
+    if (!invented.length) return "Venían en tu formulario:";
+    return `Venían en tu formulario: ${fromForm.join(", ")}. El resto pueden ser inventados:`;
 }

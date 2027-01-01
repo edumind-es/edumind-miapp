@@ -25,7 +25,7 @@ import { FormattedContent } from "@/components/FormattedContent";
 import { NoticeBanner } from "@/components/NoticeBanner";
 import { WebLLMLoader } from "@/components/WebLLMLoader";
 import { ServerLoadingIndicator } from "@/components/ServerLoadingIndicator";
-import { cleanGeneratedText, detectReviewFlags } from "@/lib/content-format";
+import { cleanGeneratedText, describeCodeOrigin, detectReviewFlags } from "@/lib/content-format";
 
 interface GeneratorLayoutProps {
     title: string;
@@ -336,20 +336,25 @@ export function GeneratorLayout({
                                 className="mb-5"
                                 message={`Revisión humana necesaria. ${
                                     reviewFlags.uncontrastedReason ?? "Los códigos curriculares no están contrastados."
-                                } Códigos que cita la salida: ${reviewFlags.uncontrastedCurriculumCodes.join(", ")}. Pueden ser inventados: revísalos, o elige el currículo oficial y vuelve a generar.`}
+                                } Códigos que cita la salida: ${reviewFlags.uncontrastedCurriculumCodes.join(", ")}. ${describeCodeOrigin(
+                                    reviewFlags.uncontrastedCurriculumCodes,
+                                    reviewFlags.formCurriculumCodes
+                                )} revísalos, o elige el currículo oficial y vuelve a generar.`}
+                            />
+                        ) : reviewFlags.unknownCurriculumCodes.length ? (
+                            <NoticeBanner
+                                variant="warning"
+                                className="mb-5"
+                                message={`Revisión humana necesaria. Hay códigos que no están en el currículo elegido: ${reviewFlags.unknownCurriculumCodes.join(", ")}. ${describeCodeOrigin(
+                                    reviewFlags.unknownCurriculumCodes,
+                                    reviewFlags.formCurriculumCodes
+                                )} revísalos antes de usar el documento.`}
                             />
                         ) : reviewFlags.humanReview ? (
                             <NoticeBanner
                                 variant="warning"
                                 className="mb-5"
                                 message="El modelo ha marcado esta salida como pendiente de revisión humana: contrástala antes de usarla."
-                            />
-                        ) : null}
-                        {reviewFlags.unknownCurriculumCodes.length ? (
-                            <NoticeBanner
-                                variant="warning"
-                                className="mb-5"
-                                message={`Revisión curricular: la salida cita códigos que no existen en la matriz oficial elegida (${reviewFlags.unknownCurriculumCodes.join(", ")}).`}
                             />
                         ) : null}
 

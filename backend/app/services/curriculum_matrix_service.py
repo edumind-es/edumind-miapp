@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Any
 
 from app.core.config import settings
+from app.services.curriculum_codes import canonico, extraer_codigos, extraer_de_salida
 
 logger = logging.getLogger(__name__)
 
@@ -51,19 +52,6 @@ def _plegar(texto: str) -> str:
 
 def _codigos(valores: list[str] | None) -> set[str]:
     return {str(v).strip().upper() for v in (valores or []) if str(v).strip()}
-
-
-# Tokens con forma de código curricular, para cuando no hay matriz contra la que contrastar.
-# Sensible a mayúsculas a propósito: los códigos oficiales van en mayúsculas y así no se
-# confunden con versiones («v1.2») ni con palabras.
-_PATRON_CODIGO_SIN_MATRIZ = re.compile(
-    r"(?<![\w.])(?:"
-    r"(?:CE|OBJ)\d+(?:\.\d+){0,2}"  # CE1, CE1.1, OBJ4
-    r"|[A-Z]{1,6}\d+(?:\.\d+){1,2}"  # B2.3, CCL1.2
-    r"|[A-Z]{1,5}(?:\.[A-Z]{1,5})+(?:\.\d+)+"  # CC.LL.L.3.2
-    r"|[A-Z]{1,5}(?:\.\d+){2,}"  # B.1.1
-    r")(?!\w)"
-)
 
 
 class CurriculumMatrixService:
@@ -406,67 +394,56 @@ class CurriculumMatrixService:
         return conocidos, prefijos
 
     @classmethod
+    def _codigos_admitidos(cls, matriz_id: str) -> set[str]:
+        """Todo lo que se puede citar de una matriz sin que sea ajeno a ella, en forma canónica.
+
+        Además de sus códigos: los bloques de saberes, el código padre de cada uno (CE1 de
+        CE1.1) y los códigos que la propia matriz menciona en sus enlaces y enunciados.
+        """
+        matriz = cls.get_matriz(matriz_id) or {}
+        conocidos, prefijos = cls._codigos_y_prefijos(matriz_id)
+        admitidos = {canonico(c) for c in conocidos}
+        admitidos |= {canonico(b.get("codigo") or "") for b in matriz.get("bloques") or []}
+        for codigo in list(admitidos):
+            while "." in codigo:
+                codigo = codigo.rsplit(".", 1)[0]
+                admitidos.add(codigo)
+        for clave in ("competencias_especificas", "criterios", "saberes", "bloques"):
+            for item in matriz.get(clave) or []:
+                admitidos.update(canonico(c) for c in extraer_codigos(item.get("titulo") or "", prefijos))
+                admitidos.update(canonico(e) for e in item.get("enlaces") or [])
+        admitidos.discard("")
+        return admitidos
+
+    @classmethod
     def can_contrast_codes(cls, matriz_id: str | None) -> bool:
         """True si hay una matriz cargada con códigos contra los que contrastar una salida."""
-        return bool(matriz_id) and bool(cls._codigos_y_prefijos(str(matriz_id))[1])
+        return bool(matriz_id) and bool(cls._codigos_y_prefijos(str(matriz_id))[0])
 
     @staticmethod
     def find_uncontrasted_codes(text: str) -> list[str]:
-        """Códigos con forma curricular que cita un texto cuando no hay matriz que los respalde.
-
-        Sin currículo elegido ningún código puede darse por bueno: se devuelven todos los
-        tokens con forma de código (CE1.1, B2.3, OBJ4, CC.LL.L.3.2...) y, en salidas JSON,
-        lo que venga en cualquier clave "codigo_curricular" aunque no tenga esa forma.
-        """
-        if not text:
-            return []
-        encontrados: list[str] = []
-
-        def anotar(codigo: str) -> None:
-            if codigo and codigo not in encontrados:
-                encontrados.append(codigo)
-
-        for m in _PATRON_CODIGO_SIN_MATRIZ.finditer(text):
-            anotar(m.group(0))
-
-        def recorrer(valor: Any) -> None:
-            if isinstance(valor, dict):
-                for clave, hijo in valor.items():
-                    if clave == "codigo_curricular" and isinstance(hijo, str):
-                        # Si el patrón ya sacó códigos de este campo, no se repite el campo entero
-                        if hijo.strip() and not _PATRON_CODIGO_SIN_MATRIZ.search(hijo):
-                            anotar(hijo.strip()[:60])
-                    else:
-                        recorrer(hijo)
-            elif isinstance(valor, list):
-                for hijo in valor:
-                    recorrer(hijo)
-
-        try:
-            recorrer(json.loads(text))
-        except ValueError:
-            pass  # texto plano: basta con el patrón
-        return encontrados
+        """Códigos con forma curricular que cita un texto cuando no hay matriz que los respalde."""
+        return extraer_de_salida(text) if text else []
 
     @classmethod
     def validate_cited_codes(cls, matriz_id: str, text: str) -> dict[str, list[str]]:
-        """Comprueba que los códigos curriculares que cita un texto existen en la matriz.
+        """Separa los códigos que cita un texto en los que están en la matriz y los ajenos a ella.
 
-        Se consideran candidatos los tokens con la misma familia de prefijo que los
-        códigos de la matriz (p. ej. CE1.1, B2.3, OBJ4). Devuelve los citados que sí
-        existen y los que no (posibles invenciones del modelo).
+        Cuenta cualquier código con forma curricular, no solo los que se parecen a los de la
+        matriz. «CE1.1» y «1.1» se dan por el mismo criterio: hay matrices que lo numeran de
+        una manera y otras de la otra.
         """
         conocidos, prefijos = cls._codigos_y_prefijos(matriz_id)
-        if not text:
-            return {"citados": [], "desconocidos": []}
-        if not prefijos:
-            return {"citados": [], "desconocidos": []}
-        patron = re.compile(r"\b(" + "|".join(sorted(prefijos, key=len, reverse=True)) + r")\d+(?:\.\d+){0,2}\b")
-        citados: list[str] = []
-        desconocidos: list[str] = []
-        for m in patron.finditer(text.upper()):
-            codigo = m.group(0)
-            destino = citados if codigo in conocidos else desconocidos
-            if codigo not in destino:
-                destino.append(codigo)
-        return {"citados": citados, "desconocidos": desconocidos}
+        resultado: dict[str, list[str]] = {"citados": [], "desconocidos": []}
+        if not text or not conocidos:
+            return resultado
+        admitidos = cls._codigos_admitidos(matriz_id)
+        sin_prefijo = {re.sub(r"^[A-ZÑ]+", "", c) for c in admitidos}
+        for codigo in extraer_de_salida(text, prefijos):
+            forma = canonico(codigo)
+            if forma[0].isdigit():
+                esta = forma in sin_prefijo
+            else:
+                esta = forma in admitidos or (forma.startswith("CE") and forma[2:] in admitidos)
+            resultado["citados" if esta else "desconocidos"].append(codigo)
+        return resultado
