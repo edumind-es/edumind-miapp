@@ -6,6 +6,7 @@
 import { useState } from "react";
 
 import { EngineSelector } from "@/components/EngineSelector";
+import { FormattedContent } from "@/components/FormattedContent";
 import { useGeneratorRequest } from "@/hooks/useGeneratorRequest";
 import { GeneratorLayout } from "@/layouts/GeneratorLayout";
 import { generatorService } from "@/lib/generator-service";
@@ -15,6 +16,7 @@ import {
     type NormativeSearchResponse,
 } from "@/lib/normative-retrieval";
 import { getInitialEngine } from "@/lib/engine-preference";
+import { parseStructuredContent } from "@/lib/structured-content";
 
 const PAGE_SIZE = 5;
 
@@ -199,7 +201,10 @@ export default function NormativaTool() {
                     )}
 
                     <div className="lam-prose flex-1">
-                        {output && <div className="whitespace-pre-wrap">{output}</div>}
+                        {/* La respuesta JSON se pinta por apartados, como en el resto de herramientas. */}
+                        {output && (parseStructuredContent(output)
+                            ? <FormattedContent content={output} />
+                            : <div className="whitespace-pre-wrap">{output}</div>)}
                     </div>
                 </div>
             }
